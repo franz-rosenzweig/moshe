@@ -22,6 +22,12 @@
 //   copy(from, to)    a file as it is, bytes and all (a picture), making
 //                     parents; refuses (throws) if something is at `to`
 //
+// and, where a storage can keep pictures (every one but IndexedDB's):
+//
+//   readBytes(path, max?)   a file as it is: a Uint8Array, or null if there is
+//                           no such file; EFBIG if it is larger than `max`
+//   writeRaw(path, blob)    a file as these bytes, atomically → { mtime }
+//
 // A path is relative to the root, '/'-separated, with no '', '.' or '..'
 // segment; anything else is refused (checkPath). Text is exactly what was
 // written: no newline translation, no byte-order mark, no normalisation.
@@ -48,6 +54,54 @@ export function checkPath(path) {
     throw new StorageError('EINVAL', `not a path inside the vault: ${JSON.stringify(path)}`);
   }
   return path;
+}
+
+/** A file's bytes from where the page loads it (a storage's rawUrl): null if
+ *  it is not there, EFBIG past `max` bytes, read no further than that. */
+export async function fetchBytes(url, max = Infinity, fetchFn = globalThis.fetch.bind(globalThis)) {
+  let r;
+  try {
+    r = await fetchFn(url, { cache: 'no-store', credentials: 'same-origin' });
+  } catch (e) {
+    throw new StorageError('EIO', `${url}: ${e && e.message ? e.message : e}`);
+  }
+  if (r.status === 404) return null;
+  if (!r.ok) throw new StorageError(r.status === 401 || r.status === 403 ? 'EACCES' : 'EIO', `${url}: HTTP ${r.status}`);
+  const tooBig = () => new StorageError('EFBIG', `${url}: larger than ${max} bytes`);
+  if (Number(r.headers.get('content-length')) > max) {
+    if (r.body && r.body.cancel) r.body.cancel().catch(() => {});
+    throw tooBig();
+  }
+  if (!r.body || !r.body.getReader) {
+    const all = new Uint8Array(await r.arrayBuffer());
+    if (all.length > max) throw tooBig();
+    return all;
+  }
+  const reader = r.body.getReader(), parts = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { reader.cancel().catch(() => {}); throw tooBig(); }
+    parts.push(value);
+  }
+  return joinBytes(parts, size);
+}
+
+function joinBytes(parts, size) {
+  if (parts.length === 1) return parts[0];
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
+/** What writeRaw was given (a Blob, or bytes) as a Uint8Array. */
+export async function bytesOf(blob) {
+  if (blob instanceof Uint8Array) return blob;
+  if (blob instanceof ArrayBuffer) return new Uint8Array(blob);
+  return new Uint8Array(await blob.arrayBuffer());
 }
 
 /** readMany for a storage that has only read. */
@@ -90,6 +144,23 @@ export class MemoryStorage {
     const mtime = ++this.clock;
     this.files.set(path, { text, mtime });
     return { mtime };
+  }
+
+  /** A file as bytes (a picture): kept as they are, and as text for read(). */
+  async writeRaw(path, blob) {
+    this._parents(checkPath(path));
+    const bytes = (await bytesOf(blob)).slice();
+    const mtime = ++this.clock;
+    this.files.set(path, { text: new TextDecoder().decode(bytes), bytes, mtime });
+    return { mtime };
+  }
+
+  async readBytes(path, max = Infinity) {
+    const f = this.files.get(checkPath(path));
+    if (!f) return null;
+    const bytes = f.bytes || new TextEncoder().encode(f.text);
+    if (bytes.length > max) throw new StorageError('EFBIG', `${path}: larger than ${max} bytes`);
+    return bytes.slice();
   }
 
   async remove(path) {

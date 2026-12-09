@@ -80,11 +80,11 @@ async function jsonBody(req) {
   } catch { return {}; }
 }
 
-const DAV_CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'ETag, DAV, Content-Length' };
+const DAV_CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'ETag, DAV, Content-Length, OC-Checksum' };
 const DAV_PREFLIGHT = {
   ...DAV_CORS,
   'Access-Control-Allow-Methods': 'OPTIONS, PROPFIND, GET, HEAD, PUT, DELETE, MKCOL',
-  'Access-Control-Allow-Headers': 'Authorization, Content-Type, Depth, If-Match, If-None-Match',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, Depth, If-Match, If-None-Match, OC-Checksum',
   'Access-Control-Max-Age': '600',
 };
 
@@ -175,6 +175,12 @@ export async function createApp(cfg) {
     const headers = {};
     for (const [k, v] of Object.entries(req.headers)) headers[k.toLowerCase()] = Array.isArray(v) ? v.join(', ') : v;
     const out = await dav.handle(method, rel, headers, () => readRaw(req));
+    if (out.stream) {                                       // a picture, as it is
+      res.writeHead(out.status, { ...DAV_CORS, 'Cache-Control': 'no-store', ...(out.headers || {}), 'Content-Length': out.length });
+      out.stream.on('error', () => res.destroy());
+      res.on('close', () => out.stream.destroy());
+      return out.stream.pipe(res);
+    }
     const body = out.body === undefined ? null : Buffer.from(out.body, 'utf8');
     res.writeHead(out.status, {
       ...DAV_CORS, 'Cache-Control': 'no-store', ...(out.headers || {}),
@@ -193,6 +199,7 @@ export async function createApp(cfg) {
         const p = url.searchParams.get('path') || '';
         const r = await files.raw(p);
         res.writeHead(200, { 'Content-Type': r.type, 'Content-Length': r.size, 'Cache-Control': 'no-cache' });
+        r.stream.on('error', () => res.destroy());           // deleted between its size and its bytes
         return r.stream.pipe(res);
       }
       if (op === 'raw' && method === 'PUT') {
@@ -432,7 +439,12 @@ export async function createApp(cfg) {
       clearTimeout(timer);
       for (const s of streams) { clearInterval(s.alive); s.res.end(); }
       streams.clear();
-      await new Promise((ok) => server.close(() => ok()));
+      // a connection whose answer (a picture, streamed) ends after this is closed
+      // as soon as it is idle, rather than kept alive for the next request
+      await new Promise((ok) => {
+        const idle = setInterval(() => server.closeIdleConnections(), 50);
+        server.close(() => { clearInterval(idle); ok(); });
+      });
     },
   };
 }

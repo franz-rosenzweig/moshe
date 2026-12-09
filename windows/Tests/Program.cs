@@ -188,6 +188,9 @@ try
     var plain = await ShellHttp.Answer(Args(("url", "http://example.com/"), ("method", "GET")));
     Check(Code(plain) == "EINVAL", "plain http to the internet is refused");
 
+    // ---- the http op carrying a picture: bytes both ways as base64, and the page's own timeout
+    await HttpBytes();
+
     // ---- voice (docs/VOICE.md): the pause gate and the utterances it cuts, on made-up sound
     Voice();
 
@@ -202,6 +205,76 @@ finally
 
 Console.WriteLine(failures == 0 ? "\nall passed" : $"\n{failures} failed");
 return failures == 0 ? 0 : 1;
+
+// A one-request-a-connection echo on this PC (a socket, not HttpListener, which wants
+// an administrator): it answers with the body it was sent, and /slow after 4 seconds.
+// The args are parsed from JSON, as the page's message is.
+async Task HttpBytes()
+{
+    var echo = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+    echo.Start();
+    var at = $"http://127.0.0.1:{((System.Net.IPEndPoint)echo.LocalEndpoint).Port}";
+    async Task Answer(System.Net.Sockets.TcpClient client)
+    {
+        using var held = client;
+        try
+        {
+            var s = client.GetStream();
+            var head = new List<byte>();
+            while (head.Count < 4 || !(head[^4] == '\r' && head[^3] == '\n' && head[^2] == '\r' && head[^1] == '\n'))
+            {
+                var b = s.ReadByte();
+                if (b < 0) return;
+                head.Add((byte)b);
+            }
+            var lines = Encoding.ASCII.GetString(head.ToArray()).Split("\r\n");
+            var length = lines.Skip(1).Select(l => l.Split(':', 2))
+                .Where(p => p.Length == 2 && p[0].Trim().Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
+                .Select(p => int.Parse(p[1].Trim())).FirstOrDefault();
+            var body = new byte[length];
+            for (var got = 0; got < length;)
+            {
+                var n = await s.ReadAsync(body.AsMemory(got));
+                if (n == 0) return;
+                got += n;
+            }
+            if (lines[0].Contains(" /slow ")) await Task.Delay(4000);
+            await s.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n"));
+            await s.WriteAsync(body);
+        }
+        catch (Exception) { }
+    }
+    var serving = Task.Run(async () =>
+    {
+        while (true)
+        {
+            System.Net.Sockets.TcpClient client;
+            try { client = await echo.AcceptTcpClientAsync(); } catch (Exception) { return; }
+            _ = Task.Run(() => Answer(client));
+        }
+    });
+    Task<JsonObject> Ask(object args) => ShellHttp.Answer(JsonNode.Parse(JsonSerializer.Serialize(args))!.AsObject());
+    try
+    {
+        var picture = Enumerable.Range(0, 300_000).Select(i => (byte)(i * 7 + i / 256)).ToArray();
+        var sent = await Ask(new { url = $"{at}/Notes/_media/p.jpg", method = "PUT", bodyBase64 = Convert.ToBase64String(picture), base64 = true, timeout = 60 });
+        var back = sent["ok"]?["bodyBase64"]?.GetValue<string>();
+        Check(sent["ok"]?["status"]?.GetValue<int>() == 200 && back != null && Convert.FromBase64String(back).SequenceEqual(picture) && sent["ok"]?["body"] == null,
+            "http: a picture goes as its bytes and comes back in base64", sent.ToJsonString()[..Math.Min(200, sent.ToJsonString().Length)]);
+        var text = await Ask(new { url = $"{at}/Notes/a.md", method = "PUT", body = "# שלום\n" });
+        Check(text["ok"]?["body"]?.GetValue<string>() == "# שלום\n" && text["ok"]?["bodyBase64"] == null, "http: text still goes and comes back as text", text.ToJsonString());
+        var bad = await Ask(new { url = $"{at}/x.jpg", method = "PUT", bodyBase64 = "not base64!" });
+        Check(Code(bad) == "EINVAL", "http: bodyBase64 that isn't base64 is refused", bad.ToJsonString());
+        var clock = Stopwatch.StartNew();
+        var slow = await Ask(new { url = $"{at}/slow", method = "PUT", body = "x", timeout = 1 });
+        Check(Code(slow) == "EIO" && clock.Elapsed < TimeSpan.FromSeconds(3), "http: the page's timeout is the request's", $"{clock.Elapsed.TotalSeconds:0.0} s, {slow.ToJsonString()}");
+    }
+    finally
+    {
+        echo.Stop();
+        await serving;
+    }
+}
 
 void Voice()
 {

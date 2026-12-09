@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The test build may talk plain http to the phone itself, where check.py's echo
+     answers the http op (adb reverse brings it from the Mac). The real app's
+     rules are Android's own: nothing here is in it. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

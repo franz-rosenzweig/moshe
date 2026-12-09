@@ -8,8 +8,11 @@ namespace Moshe.Core;
 /// The bridge's <c>http</c> op (docs/BRIDGE.md): one request made by the shell for
 /// the page's built-in sync, so a WebDAV server that answers no page from another
 /// origin (Nextcloud, most) can still be reached. No cookies, no cache, no
-/// redirects, 30 seconds. Only https, and plain http only to this PC, the local
-/// network or the tailnet. The Mac's is mac/Moshe/ShellHTTP.swift.
+/// redirects, 30 seconds unless the page asks for more (<c>timeout</c>, at most
+/// ten minutes: a photo on a slow line). Only https, and plain http only to this
+/// PC, the local network or the tailnet. A picture's bytes go as base64 both ways
+/// (<c>bodyBase64</c>, and <c>base64</c> for the answer's), never as text. The
+/// Mac's is mac/Moshe/ShellHTTP.swift.
 /// </summary>
 public static class ShellHttp
 {
@@ -19,9 +22,9 @@ public static class ShellHttp
         UseCookies = false,
         AutomaticDecompression = DecompressionMethods.All,
     })
-    { Timeout = TimeSpan.FromSeconds(30) };
+    { Timeout = System.Threading.Timeout.InfiniteTimeSpan };     // each request's own, below
 
-    /// <summary>The op's reply: <c>{ok: {status, headers, body}}</c>, or an error. An HTTP error status is an ordinary reply; only no answer at all is EIO.</summary>
+    /// <summary>The op's reply: <c>{ok: {status, headers, body}}</c> (<c>bodyBase64</c> instead of <c>body</c> when <c>base64</c>), or an error. An HTTP error status is an ordinary reply; only no answer at all is EIO.</summary>
     public static async Task<JsonObject> Answer(JsonObject args)
     {
         var address = Text(args["url"]);
@@ -40,8 +43,16 @@ public static class ShellHttp
                 default:
                     return FolderFiles.Failure("EINVAL", $"not a web address: {address}");
             }
+            var seconds = args["timeout"] is JsonValue t && t.TryGetValue(out double asked) ? Math.Clamp(asked, 1, 600) : 30;
+            var wantsBytes = args["base64"] is JsonValue w && w.TryGetValue(out bool yes) && yes;
+            using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
             using var request = new HttpRequestMessage(new HttpMethod(Text(args["method"]) is { Length: > 0 } m ? m : "GET"), url);
-            if (Text(args["body"]) is { } body) request.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
+            if (Text(args["bodyBase64"]) is { } encoded)
+            {
+                try { request.Content = new ByteArrayContent(Convert.FromBase64String(encoded)); }
+                catch (FormatException) { return FolderFiles.Failure("EINVAL", "bodyBase64 must be base64"); }
+            }
+            else if (Text(args["body"]) is { } body) request.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
             if (args["headers"] is JsonObject headers)
                 foreach (var (name, value) in headers)
                 {
@@ -51,14 +62,14 @@ public static class ShellHttp
                     request.Content ??= new ByteArrayContent([]);
                     request.Content.Headers.TryAddWithoutValidation(name, v);
                 }
-            using var response = await Client.SendAsync(request);
+            using var response = await Client.SendAsync(request, cancel.Token);
             var fields = new JsonObject();
             foreach (var (name, values) in response.Headers.Concat(response.Content.Headers)) fields[name] = string.Join(", ", values);
-            var bytes = await response.Content.ReadAsByteArrayAsync();
-            return new JsonObject
-            {
-                ["ok"] = new JsonObject { ["status"] = (int)response.StatusCode, ["headers"] = fields, ["body"] = Encoding.UTF8.GetString(bytes) },
-            };
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancel.Token);
+            var reply = new JsonObject { ["status"] = (int)response.StatusCode, ["headers"] = fields };
+            if (wantsBytes) reply["bodyBase64"] = Convert.ToBase64String(bytes);
+            else reply["body"] = Encoding.UTF8.GetString(bytes);
+            return new JsonObject { ["ok"] = reply };
         }
         catch (Exception e)
         {

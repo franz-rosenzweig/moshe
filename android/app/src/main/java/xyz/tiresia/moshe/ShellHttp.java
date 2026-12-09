@@ -1,5 +1,7 @@
 package xyz.tiresia.moshe;
 
+import android.util.Base64;
+
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -9,6 +11,7 @@ import java.util.Iterator;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
+import okhttp3.Call;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -20,8 +23,10 @@ import okhttp3.ResponseBody;
  * The bridge's `http` op (docs/BRIDGE.md): one request made by the app for the
  * page's built-in sync, so a WebDAV server that answers no page from another
  * origin (Nextcloud, most) can still be reached. No cookies, no cache, no
- * redirects, 30 seconds. Only https, and plain http only to this phone, the
- * local network or the tailnet.
+ * redirects, 30 seconds unless the page asks for more (`timeout`, at most ten
+ * minutes: a photo on a slow line). Only https, and plain http only to this
+ * phone, the local network or the tailnet. A picture's bytes go as base64 both
+ * ways (`bodyBase64`, and `base64` for the answer's), never as text.
  *
  * OkHttp rather than HttpURLConnection, which refuses any method it does not
  * know, and WebDAV's PROPFIND and MKCOL are two of those.
@@ -59,6 +64,9 @@ final class ShellHttp {
         }
         String method = args.optString("method", "GET").toUpperCase(Locale.ROOT);
         Object body = args.opt("body");
+        Object bodyBase64 = args.opt("bodyBase64");
+        boolean wantsBytes = args.optBoolean("base64", false);
+        long seconds = Math.max(1, Math.min(600, args.optLong("timeout", 30)));
         Request.Builder r = new Request.Builder().url(parsed);
         JSONObject headers = args.optJSONObject("headers");
         String type = null;
@@ -73,20 +81,31 @@ final class ShellHttp {
         // OkHttp refuses a body on GET and HEAD, and none on the methods that need one
         RequestBody sent = null;
         boolean none = method.equals("GET") || method.equals("HEAD");
-        if (body instanceof String && !none) {
-            sent = RequestBody.create((String) body, type == null ? null : MediaType.parse(type));
+        MediaType mediaType = type == null ? null : MediaType.parse(type);
+        if (bodyBase64 instanceof String && !none) {
+            byte[] bytes;
+            try {
+                bytes = Base64.decode((String) bodyBase64, Base64.DEFAULT);
+            } catch (IllegalArgumentException e) {
+                throw new Refused("EINVAL", "bodyBase64 must be base64");
+            }
+            sent = RequestBody.create(bytes, mediaType);
+        } else if (body instanceof String && !none) {
+            sent = RequestBody.create((String) body, mediaType);
         } else if (NEEDS_BODY.contains(method)) {
             sent = RequestBody.create(new byte[0], (MediaType) null);
         }
         r.method(method, sent);
-        try (Response res = CLIENT.newCall(r.build()).execute()) {
+        Call call = CLIENT.newCall(r.build());
+        call.timeout().timeout(seconds, TimeUnit.SECONDS);
+        try (Response res = call.execute()) {
             JSONObject fields = new JSONObject();
             for (String name : res.headers().names()) fields.put(name, res.header(name));
             ResponseBody b = res.body();
-            return new JSONObject()
-                    .put("status", res.code())
-                    .put("headers", fields)
-                    .put("body", b == null ? "" : b.string());
+            JSONObject out = new JSONObject().put("status", res.code()).put("headers", fields);
+            if (wantsBytes) out.put("bodyBase64", b == null ? "" : Base64.encodeToString(b.bytes(), Base64.NO_WRAP));
+            else out.put("body", b == null ? "" : b.string());
+            return out;
         } catch (IOException e) {
             throw new Refused("EIO", "could not reach " + parsed.host() + ": " + e.getMessage());
         }

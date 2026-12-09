@@ -55,12 +55,31 @@ const isTrashed = (p) => p.startsWith(TRASH + '/') && (p.endsWith('.md') || p ==
 /** Every file the store reads. */
 export const tracked = (p) => isSheet(p) || isSidecar(p) || p === LIBRARY_META || isTrashed(p);
 
-/** What a sync the app runs itself carries (webdav.js), and what the server
- *  offers one (server/src/dav.js): the sheets, the folders' settings, the
- *  library's, and the trash. */
+/** What a sync the app runs itself carries as text (webdav.js), and what the
+ *  server offers one (server/src/dav.js): the sheets, the folders' settings,
+ *  the library's, and the trash. Pictures go as they are: syncableMedia. */
 export function syncable(p) {
   if (p.split('/').some((s) => s === '' || s === '.' || s === '..')) return false;
   return tracked(p) && conflictOriginal(p) === null;
+}
+
+/** The largest file in a _media folder a sync carries: a phone's photo is 2–10 MB, a video more. */
+export const MAX_MEDIA = 32 * 1024 * 1024;
+
+/** What the same sync carries as bytes, whole, never merged: every file in a
+ *  group's _media folder (Notes', a project's, or a group's in either), and in
+ *  folders inside it, and in the _media of a group in the trash. Not a dot file
+ *  (.DS_Store), a sync tool's half-written one, or a conflict copy. */
+export function syncableMedia(p) {
+  const parts = p.split('/');
+  if (parts.some((s) => s === '' || s === '.' || s === '..')) return false;
+  const i = parts.indexOf(MEDIA);
+  if (i < 1 || i === parts.length - 1) return false;
+  const inTrash = p.startsWith(TRASH + '/');
+  if (inTrash ? i < 3 || parts.slice(2, i).some(hiddenName) : !isGroupDir(parts.slice(0, i).join('/'))) return false;
+  if (parts.slice(i + 1).some((s) => s.startsWith('.') || s.startsWith('~'))) return false;
+  const name = parts[parts.length - 1];
+  return !/\.(?:moshe-tmp|tmp)$/u.test(name) && conflictOriginal(p) === null;
 }
 
 /** A file name from a title: what a file system takes, and short. */
@@ -154,7 +173,9 @@ export class Store {
         else if (op.op === 'copy') await this.storage.copy(op.from, op.to);
         else if (op.op === 'removeDir') await this.storage.removeDir(op.path);
         else if (op.op === 'mkdir') await this.storage.mkdir(op.path);
+        else if (op.op === 'writeRaw') op.done(null, await this.storage.writeRaw(op.path, new Blob([op.bytes])));
       } catch (e) {
+        if (op.op === 'writeRaw') { op.done(e); continue; }       // the sync that asked says so
         // a write that did not reach storage is kept, and tried again
         // (retryFailed): the text is still here, and must get there
         if (op.op === 'write' && (!e.code || e.code === 'EIO' || e.code === 'EACCES')) this._failed.set(op.path, op);
@@ -1552,6 +1573,28 @@ export class Store {
     this._put(path, text);
     this.notify([path], { external: true });
     return true;
+  }
+
+  /**
+   * A file a sync carries as bytes (a picture, syncableMedia) as another device
+   * has it, written in order with this store's own changes; null: deleted
+   * there. → resolves to storage's {mtime} once it is there (null for a deletion).
+   */
+  receiveFile(path, bytes) {
+    if (!syncableMedia(path)) throw new Error(`not a file a sync carries: ${path}`);
+    if (bytes === null) {
+      this._removeFile(path);                  // known to the tree or not yet: it is in storage
+      this.notify([path], { external: true });
+      return this.flush().then(() => null);
+    }
+    const written = new Promise((ok, fail) => this._enqueue({ op: 'writeRaw', path, bytes, done: (e, r) => (e ? fail(e) : ok(r || {})) }));
+    if (!this.tree.files.has(path)) {
+      this.tree.files.add(path);
+      for (const d of parents(path)) this.tree.dirs.add(d);
+      this._kids = null;
+    }
+    this.notify([path], { external: true });
+    return written;
   }
 
   /** Merge for a sync: sheets by text, settings key by key. */

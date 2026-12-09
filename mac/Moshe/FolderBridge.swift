@@ -60,9 +60,12 @@ final class FolderBridge: NSObject, WKScriptMessageHandlerWithReply {
         case "http":
             Self.httpRequests += 1
             let url = args["url"] as? String, method = args["method"] as? String, body = args["body"] as? String
+            let bodyBase64 = args["bodyBase64"] as? String, wantsBytes = (args["base64"] as? NSNumber)?.boolValue ?? false
+            let timeout = (args["timeout"] as? NSNumber)?.doubleValue ?? 30
             let headers = (args["headers"] as? [String: Any] ?? [:]).mapValues { "\($0)" }
             Task {
-                let reply = Plist(await ShellHTTP.answer(url: url, method: method, headers: headers, body: body))
+                let reply = Plist(await ShellHTTP.answer(url: url, method: method, headers: headers, body: body,
+                                                         bodyBase64: bodyBase64, base64: wantsBytes, timeout: timeout))
                 replyHandler(reply.value, nil)
             }
         default:

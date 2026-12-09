@@ -2,11 +2,12 @@
 // has no Syncthing (the Android app's own folder, say): kept in step with a
 // Moshe server (or any WebDAV folder) by engine/src/webdav.js. Set up in
 // Settings → Sync; the address and the token stay in this device's storage,
-// never in the library.
+// never in the library. The pictures follow each round's text in the
+// background; `pictures` is what they last did.
 import { WebDavSync } from '@engine/webdav.js';
 
 const KEY = 'moshe.sync';
-export const syncState = { config: null, running: false, last: null, error: null, listeners: new Set() };
+export const syncState = { config: null, running: false, last: null, error: null, pictures: null, listeners: new Set() };
 
 export function loadConfig() {
   try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; }
@@ -29,7 +30,11 @@ export function startSync(store, storage, cfg = loadConfig()) {
   const run = async () => {
     if (syncState.running) return;
     syncState.running = true; tell();
-    try { syncState.last = await sync.sync(); syncState.error = null; } catch (e) { syncState.error = e.message || String(e); }
+    try {
+      const out = await sync.sync();
+      syncState.last = out; syncState.error = null;
+      if (out.pictures) out.pictures.then((p) => { if (p && syncState.last === out) { syncState.pictures = p; tell(); } });
+    } catch (e) { syncState.error = e.message || String(e); }
     syncState.running = false; tell();
   };
   const soon = (ms) => { clearTimeout(timer); timer = setTimeout(run, ms); };
@@ -44,6 +49,8 @@ export function startSync(store, storage, cfg = loadConfig()) {
 export function stopSync() {
   clearTimeout(timer); clearInterval(every);
   if (sync && sync._stop) sync._stop();
+  if (sync) sync.stop();
   sync = null;
+  syncState.pictures = null;
   syncState.now = null;
 }

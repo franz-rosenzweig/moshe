@@ -1,4 +1,5 @@
-// SHA-1, synchronously, of a string's UTF-8 bytes, as lowercase hex.
+// SHA-1, synchronously, of a string's UTF-8 bytes (or of bytes as they are:
+// a picture's, for the built-in sync), as lowercase hex.
 //
 // Not for security: the store uses it where the Python uses hashlib.sha1 — to
 // tell whether a file changed, and to derive the temporary id of a to-do typed
@@ -6,7 +7,11 @@
 // has SHA-1 but only asynchronously, and the store's index is synchronous.
 
 export function sha1(text) {
-  const bytes = new TextEncoder().encode(text);
+  return sha1Bytes(new TextEncoder().encode(text));
+}
+
+/** @param {Uint8Array} bytes */
+export function sha1Bytes(bytes) {
   const len = bytes.length;
   const words = new Uint32Array((((len + 8) >> 6) + 1) * 16);
   for (let i = 0; i < len; i++) words[i >> 2] |= bytes[i] << (24 - (i % 4) * 8);

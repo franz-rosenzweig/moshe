@@ -14,7 +14,7 @@
 //            has no promise across the bridge, so replies come back by id
 // A shell that would rather hand over an object with the storage methods
 // (a test, a future shell) sets window.mosheStorage and is used as it is.
-import { StorageError } from './storage.js';
+import { StorageError, fetchBytes } from './storage.js';
 
 export const PROTOCOL = 1;
 
@@ -66,15 +66,15 @@ export class BridgeStorage {
 
   /** Bytes (an image), base64 — op `writeBytes` (docs/BRIDGE.md). */
   async writeRaw(path, blob) {
-    const buf = new Uint8Array(await blob.arrayBuffer());
-    let bin = '';
-    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-    const r = await this._call('writeBytes', { path, base64: btoa(bin) });
+    const r = await this._call('writeBytes', { path, base64: toBase64(new Uint8Array(await blob.arrayBuffer())) });
     return { mtime: r && r.mtime !== undefined ? r.mtime : Date.now() };
   }
 
   /** Where the page loads a file of the library from: the shell serves them at /_library/ (docs/BRIDGE.md §1). */
   rawUrl(path) { return `/_library/${path.split('/').map(encodeURIComponent).join('/')}`; }
+
+  /** A file as it is (a picture), from /_library/: null if it is not there. */
+  readBytes(path, max = Infinity) { return fetchBytes(this.rawUrl(path), max); }
 
   async remove(path) { await this._call('remove', { path }); }
   async move(from, to) { await this._call('move', { from, to }); }
@@ -97,17 +97,27 @@ export class BridgeStorage {
    * shell whose `info` says `http: true`. No CORS stands in a native request's
    * way, so the built-in sync reaches WebDAV servers that answer no page from
    * another site (Nextcloud, most others).
+   *
+   * A body that is bytes (a picture the sync sends) goes as `bodyBase64`, and
+   * `init.binary` asks for the answer's body the same way, so a photo is never
+   * read as text on the way. `init.timeout` (seconds) is the shell's, for a
+   * photo on a slow line; the shell's own is 30.
    */
   httpFetch() {
     return async (url, init = {}) => {
-      const r = await this._call('http', {
-        url: String(url), method: init.method || 'GET',
-        headers: init.headers || {}, body: init.body === undefined || init.body === null ? null : String(init.body),
-      });
+      const args = { url: String(url), method: init.method || 'GET', headers: init.headers || {}, body: null };
+      const b = init.body;
+      if (b instanceof Uint8Array || b instanceof ArrayBuffer || (typeof Blob === 'function' && b instanceof Blob)) {
+        args.bodyBase64 = toBase64(b instanceof Uint8Array ? b : new Uint8Array(b instanceof ArrayBuffer ? b : await b.arrayBuffer()));
+      } else if (b !== undefined && b !== null) args.body = String(b);
+      if (init.binary) args.base64 = true;
+      if (init.timeout) args.timeout = init.timeout;
+      const r = await this._call('http', args);
       const status = Number(r && r.status) || 0;
       if (!status) throw new TypeError('the request failed');
       const noBody = [101, 204, 205, 304].includes(status);
-      return new Response(noBody ? null : String((r && r.body) ?? ''), { status, headers: (r && r.headers) || {} });
+      const body = noBody ? null : r && typeof r.bodyBase64 === 'string' ? fromBase64(r.bodyBase64) : String((r && r.body) ?? '');
+      return new Response(body, { status, headers: (r && r.headers) || {} });
     };
   }
 
@@ -123,6 +133,21 @@ export class BridgeStorage {
 
   /** Ask the shell to go back to the server. It reloads the page from there. */
   async useServer() { return this._call('useServer'); }
+}
+
+/** Bytes as base64, a chunk at a time (a photo is too many arguments for one fromCharCode). */
+export function toBase64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/** base64 as bytes. */
+export function fromBase64(text) {
+  const bin = atob(text);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
 }
 
 /** macOS: a WKScriptMessageHandlerWithReply named mosheStorage. */

@@ -3,8 +3,10 @@ import Foundation
 /// The bridge's `http` op (docs/BRIDGE.md): one request made by the shell for
 /// the page's built-in sync, so a WebDAV server that answers no page from
 /// another origin (Nextcloud, most) can still be reached. No cookies, no cache,
-/// no redirects, 30 seconds. Only https, and plain http only to this Mac, the
-/// local network or the tailnet.
+/// no redirects, 30 seconds unless the page asks for more (`timeout`, at most
+/// ten minutes: a photo on a slow line). Only https, and plain http only to
+/// this Mac, the local network or the tailnet. A picture's bytes go as base64
+/// both ways (`bodyBase64`, and `base64` for the answer's), never as text.
 enum ShellHTTP {
     /// A redirect comes back to the page as the 3xx it is: a sync must not be
     /// sent somewhere its token was not meant for.
@@ -24,9 +26,24 @@ enum ShellHTTP {
         return URLSession(configuration: c, delegate: NoRedirects(), delegateQueue: nil)
     }()
 
-    /// The op's reply: `{ok: {status, headers, body}}`, or an error. An HTTP
-    /// error status is an ordinary reply; only no answer at all is EIO.
-    static func answer(url: String?, method: String?, headers: [String: String], body: String?) async -> [String: Any] {
+    /// The same for a request the page gives longer: ten minutes at most, and
+    /// never 30 seconds without a byte.
+    private static let long: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.httpCookieStorage = nil
+        c.httpShouldSetCookies = false
+        c.urlCache = nil
+        c.requestCachePolicy = .reloadIgnoringLocalCacheData
+        c.timeoutIntervalForRequest = 30
+        c.timeoutIntervalForResource = 600
+        return URLSession(configuration: c, delegate: NoRedirects(), delegateQueue: nil)
+    }()
+
+    /// The op's reply: `{ok: {status, headers, body}}` (`bodyBase64` instead of
+    /// `body` when `base64`), or an error. An HTTP error status is an ordinary
+    /// reply; only no answer at all is EIO.
+    static func answer(url: String?, method: String?, headers: [String: String], body: String?,
+                       bodyBase64: String? = nil, base64: Bool = false, timeout: Double = 30) async -> [String: Any] {
         guard let url = url.flatMap(URL.init(string:)), let scheme = url.scheme?.lowercased(), let host = url.host else {
             return FolderFiles.failure("EINVAL", "not a web address: \(url ?? "")")
         }
@@ -44,15 +61,22 @@ enum ShellHTTP {
         request.httpMethod = method ?? "GET"
         request.httpShouldHandleCookies = false
         for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
-        if let body { request.httpBody = Data(body.utf8) }
+        if let bodyBase64 {
+            guard let bytes = Data(base64Encoded: bodyBase64) else { return FolderFiles.failure("EINVAL", "bodyBase64 must be base64") }
+            request.httpBody = bytes
+        } else if let body {
+            request.httpBody = Data(body.utf8)
+        }
         do {
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await (timeout > 30 ? long : session).data(for: request)
             guard let http = response as? HTTPURLResponse else {
                 return FolderFiles.failure("EIO", "\(host) did not answer in HTTP")
             }
             var fields: [String: String] = [:]
             for (k, v) in http.allHeaderFields { fields["\(k)"] = "\(v)" }
-            return ["ok": ["status": http.statusCode, "headers": fields, "body": String(decoding: data, as: UTF8.self)]]
+            var reply: [String: Any] = ["status": http.statusCode, "headers": fields]
+            if base64 { reply["bodyBase64"] = data.base64EncodedString() } else { reply["body"] = String(decoding: data, as: UTF8.self) }
+            return ["ok": reply]
         } catch {
             return FolderFiles.failure("EIO", "could not reach \(host): \(error.localizedDescription)")
         }
