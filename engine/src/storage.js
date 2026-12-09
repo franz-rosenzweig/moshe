@@ -19,6 +19,8 @@
 //   removeDir(path)   a directory, only if it is empty: true if there is none
 //                     there afterwards, false if it had something in it
 //   mkdir(path)       a directory and its parents; nothing if it is there
+//   copy(from, to)    a file as it is, bytes and all (a picture), making
+//                     parents; refuses (throws) if something is at `to`
 //
 // A path is relative to the root, '/'-separated, with no '', '.' or '..'
 // segment; anything else is refused (checkPath). Text is exactly what was
@@ -130,6 +132,16 @@ export class MemoryStorage {
 
   async mkdir(path) {
     this._parents(checkPath(path) + '/x');
+  }
+
+  /** A file copied as it is (a picture). Refuses if something is at `to`. */
+  async copy(from, to) {
+    checkPath(from); checkPath(to);
+    const f = this.files.get(from);
+    if (!f) throw new StorageError('ENOENT', `not there: ${from}`);
+    if (this.files.has(to) || this.dirs.has(to)) throw new StorageError('EEXIST', `already there: ${to}`);
+    this._parents(to);
+    this.files.set(to, { ...f, mtime: ++this.clock });
   }
 
   /** True when there is no directory there afterwards, false when it was not empty. */

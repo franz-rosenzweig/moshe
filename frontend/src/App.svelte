@@ -5,6 +5,8 @@
   import Icon from './components/Icon.svelte';
   import Library from './components/Library.svelte';
   import SheetList from './components/SheetList.svelte';
+  import MediaList from './components/MediaList.svelte';
+  import PhotoViewer from './components/PhotoViewer.svelte';
   import EditorPane from './components/EditorPane.svelte';
   import Dashboard from './components/Dashboard.svelte';
   import Menu from './components/Menu.svelte';
@@ -81,6 +83,10 @@
     clearMarkup: () => editorRun('clearMarkup'), insert: (kind) => editorRun('insert', kind),
     undo: () => fieldHistory('undo') || editorRun('undo'), redo: () => fieldHistory('redo') || editorRun('redo'),
     attachImage: () => editorRun('insert', 'image'),
+    // a picture from the Media list into the sheet (on a phone the editor is shown first, so wait for it)
+    insertPicture: async (path) => {
+      for (let i = 0; i < 20; i++) { if (await editorRun('insertPicture', path)) return; await new Promise((r) => setTimeout(r, 50)); }
+    },
     attachNote: () => { if (!app.sheet) return; app.dashboard = true; app.dashboardView = 'overview'; persist(); setTimeout(() => window.dispatchEvent(new CustomEvent('moshe:add-note')), 50); },
     // View
     dashboardView: (id) => { app.dashboard = true; app.dashboardView = id || 'overview'; persist(); },
@@ -439,6 +445,8 @@
   const showList = $derived(narrow.on ? app.phone === 'list' : slide ? app.drawer >= 2 : app.panes >= 2);
   const showEditor = $derived(narrow.on ? app.phone === 'editor' : true);
   const listTitle = $derived.by(() => { app.version; return store ? store.sheetList(app.selection).title : ''; });
+  // a project's (or Notes') Media: its pictures in the middle pane
+  const mediaScope = $derived(app.selection && app.selection.endsWith('#media') ? app.selection.slice(0, -6) : null);
 </script>
 
 <svelte:window onkeydown={keydown} onkeydowncapture={(e) => { voiceKey(e); focusKey(e); }} onpointermovecapture={focusMove} onpointerdowncapture={focusDown} onpointerupcapture={focusUp} />
@@ -485,11 +493,13 @@
           {:else if !showLib}
             <button class="tb" title="Show Library (⌘1)" onclick={() => panes(3)} style="margin-right:auto"><Icon name="sidebar-left" size={19} /></button>
           {/if}
-          <button class="tb" class:on={filtering} title="Filter" onclick={() => (filtering = !filtering)}><Icon name="list-filter" size={18} /></button>
-          <button class="tb" title="New Handwritten Sheet" onclick={() => newHandwrittenSheet()}><Icon name="pen-tool" size={18} /></button>
-          <button class="tb" title="New Sheet (⌘N)" onclick={() => newSheet()}><Icon name="square-pen" size={18} /></button>
+          {#if !mediaScope}
+            <button class="tb" class:on={filtering} title="Filter" onclick={() => (filtering = !filtering)}><Icon name="list-filter" size={18} /></button>
+            <button class="tb" title="New Handwritten Sheet" onclick={() => newHandwrittenSheet()}><Icon name="pen-tool" size={18} /></button>
+            <button class="tb" title="New Sheet (⌘N)" onclick={() => newSheet()}><Icon name="square-pen" size={18} /></button>
+          {/if}
         </div>
-        <SheetList bind:filtering />
+        {#if mediaScope}<MediaList scope={mediaScope} />{:else}<SheetList bind:filtering />{/if}
       </div>
     {/if}
     {#if showEditor}
@@ -531,6 +541,7 @@
     {/if}
   </div>
   {#if narrow.on || touchFirst.on}<MarkupBar view={() => pane && pane.activeView()} />{/if}
+  <PhotoViewer />
   <QuickOpen />
   <Settings />
   <TutorialCard />

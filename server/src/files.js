@@ -69,6 +69,7 @@ export class Files {
   async write(path, text) { return this.storage.write(this._check(path), text); }
   async remove(path) { return this.storage.remove(this._check(path)); }
   async move(from, to) { return this.storage.move(this._check(from), this._check(to)); }
+  async copy(from, to) { return this.storage.copy(this._check(from), this._check(to)); }
   async mkdir(path) { return this.storage.mkdir(this._check(path)); }
   async removeDir(path) { return this.storage.removeDir(this._check(path)); }
 

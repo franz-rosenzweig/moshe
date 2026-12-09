@@ -41,6 +41,27 @@ test('the page works on the server\'s folder through the engine', async () => {
   } finally { await app.close(); }
 });
 
+test('a picture moves and is copied with its sheet, bytes and all, through the page\'s storage', async () => {
+  const { root, app, base } = await server();
+  try {
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 1, 2, 3, 250, 251, 0xff, 0xd9]);
+    mkdirSync(join(root, 'Notes', 'Blog', '_media'), { recursive: true });
+    mkdirSync(join(root, 'Notes', 'Posted'), { recursive: true });
+    writeFileSync(join(root, 'Notes', 'Blog', '_media', 'croissant.jpg'), jpeg);
+    writeFileSync(join(root, 'Notes', 'Blog', '_media', 'shared.jpg'), jpeg);
+    writeFileSync(join(root, 'Notes', 'Blog', 'Post.md'), '# A post\n![](_media/croissant.jpg)\n![](_media/shared.jpg)\n');
+    writeFileSync(join(root, 'Notes', 'Blog', 'Other.md'), '# Other\n![](_media/shared.jpg)\n');
+    const store = await Store.open(new HttpStorage(base));
+    store.moveSheets(['Notes/Blog/Post.md'], 'Notes/Posted');
+    await store.flush();
+    assert.deepEqual(readFileSync(join(root, 'Notes', 'Posted', '_media', 'croissant.jpg')), jpeg, 'moved');
+    assert.ok(!existsSync(join(root, 'Notes', 'Blog', '_media', 'croissant.jpg')));
+    assert.deepEqual(readFileSync(join(root, 'Notes', 'Posted', '_media', 'shared.jpg')), jpeg, 'copied');
+    assert.deepEqual(readFileSync(join(root, 'Notes', 'Blog', '_media', 'shared.jpg')), jpeg, 'and kept for the sheet that stays');
+    await assert.rejects(new HttpStorage(base).copy('Notes/Posted/_media/shared.jpg', '../escape.jpg'));
+  } finally { await app.close(); }
+});
+
 test('with a password: nothing without signing in; a token opens WebDAV, not the files', async () => {
   const { app, base } = await server();
   try {

@@ -13,7 +13,18 @@ From then on, both apps see the same files. Obsidian shows your groups as folder
 - `==highlights==`, `%%comments%%`, `^[inline footnotes]` and `[[links between sheets]]` are Obsidian's own, so Obsidian shows them as Moshe does, and hides the comments in reading view.
 - A sheet's keywords, goal and notes are front matter, which Obsidian shows as the note's properties.
 - Annotations, deletions and insertions are CriticMarkup, which Obsidian shows as plain text unless you add a plugin for it, and which stays intact either way.
-- Moshe's own files are `.moshe.json` and the `.moshe` folder, which Obsidian doesn't show, and the `_media` folders hold the pictures, which Obsidian can show.
+- Moshe's own files are `.moshe.json` and the `.moshe` folder, which Obsidian doesn't show, and the `_media` folders hold the pictures, which Obsidian shows like any other.
+
+## Pictures in both
+
+Moshe writes a picture as `![](_media/name.jpg)`, with the file in a `_media` folder beside the sheet. Obsidian shows that as it is. Obsidian writes a picture you paste as `![[Pasted image 20261209101500.png]]`, and Moshe shows that too, finding the file by its name the way Obsidian does.
+
+To have a picture you paste in Obsidian land where Moshe would put it, change two settings in Obsidian, under **Settings › Files and links**:
+
+- **Default location for new attachments**: **In subfolder under current folder**, with **Subfolder name** `_media`.
+- **Use [[Wikilinks]]** off, and **New link format** set to **Relative path to file**, if you'd like Obsidian to write the same `![](_media/…)` Moshe does. Moshe reads either, so this one is only a matter of taste.
+
+A picture Obsidian kept somewhere outside the library folder, like the vault's own attachments folder, is one Moshe can't reach, so it shows as its name in a dashed box.
 
 A link you make in Obsidian with `[[` works in Moshe, and the other way round, since a sheet's file name doesn't change when you retitle it. The one thing to watch is **Rename File to Match Title**: Moshe doesn't rewrite links when it renames a file, so afterwards check the `[[links]]` that pointed at the old name.
 

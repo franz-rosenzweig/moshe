@@ -7,6 +7,7 @@
   import { app, store, select, openProject, closeProject, persist, toast, prefs, trashWarning } from '../lib/state.svelte.js';
   import { ui, openMenu, menuUnder, openDialog, colorOf, confirm } from '../lib/ui.svelte.js';
   import { newGroup, newProject, projectMenu, editProject, newFilter, goalFor } from '../lib/actions.js';
+  import { addToMedia, isPictureFile } from '../lib/pictures.js';
 
   const lib = $derived.by(() => { app.version; return store ? store.library() : null; });
   const project = $derived.by(() => { app.version; return app.project && store && store.exists(app.project) ? store.projectNode(app.project) : null; });
@@ -54,6 +55,14 @@
       store.moveSheets(d.paths, p.path);
       toast(`Moved to ${p.name} › Pending`);
     }
+  }
+
+  // pictures dropped on Media: into the project's (or Notes') own _media
+  function dropPictures(e, scope) {
+    const files = [...((e.dataTransfer && e.dataTransfer.files) || [])].filter(isPictureFile);
+    if (!files.length) return;
+    e.preventDefault();
+    addToMedia(scope, files).then(() => select(`${scope}#media`));
   }
 
   function fmtGoal(g) {
@@ -120,6 +129,11 @@
           <span class="ic"><Icon name="inbox" size={18} stroke={1.5} /></span><span class="name">Pending</span><span class="count">{project.pending}</span>
         </div>
       {/if}
+      <!-- the project's pictures, beside whichever sheets show them (MediaList) -->
+      <div class="row" class:selected={app.selection === `${project.path}#media`} role="treeitem" aria-selected={app.selection === `${project.path}#media`} tabindex="-1" onclick={() => select(`${project.path}#media`)}
+        ondragover={(e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); }} ondrop={(e) => dropPictures(e, project.path)} onkeydown={() => {}}>
+        <span class="ic"><Icon name="image" size={18} stroke={1.5} /></span><span class="name">Media</span>{#if project.pictureCount}<span class="count">{project.pictureCount}</span>{/if}
+      </div>
       {#if project.favoritesCount}
         <div class="row" class:selected={app.selection === `${project.path}#favorites`} role="treeitem" aria-selected="false" tabindex="-1" onclick={() => select(`${project.path}#favorites`)} onkeydown={() => {}}>
           <span class="ic"><Icon name="star" size={18} stroke={1.5} /></span><span class="name">Favorites</span>
@@ -164,6 +178,12 @@
         {#each lib.groups as g (g.path)}
           <GroupRow node={g} />
         {/each}
+        {#if lib.pictureCount}
+          <div class="row" class:selected={app.selection === 'Notes#media'} role="treeitem" aria-selected={app.selection === 'Notes#media'} tabindex="-1" onclick={() => select('Notes#media')}
+            ondragover={(e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); }} ondrop={(e) => dropPictures(e, 'Notes')} onkeydown={() => {}}>
+            <span class="ic"><Icon name="image" size={18} stroke={1.5} /></span><span class="name">Media</span><span class="count">{lib.pictureCount}</span>
+          </div>
+        {/if}
         {#if !globalOn}
           {#if lib.favoritesCount}{@render fixedRow(item('favorites', 'Favorites', 'star'))}{/if}
           {#if trashShown}{@render fixedRow(item('trash', 'Trash', 'trash-2'))}{/if}

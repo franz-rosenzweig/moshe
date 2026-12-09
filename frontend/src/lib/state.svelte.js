@@ -55,7 +55,7 @@ export const app = $state({
 
 export const prefs = $state({
   font: 'System Font', fontSize: 16, lineHeight: 1.6, paragraphSpacing: 0, firstLineIndent: 0, lineWidth: 64,
-  imagePreviews: true, imageLines: 4, imageColor: false, caret: 'accent', theme: 'Moshe', appearance: 'system',
+  imagePreviews: true, imageSize: 'large', imageLines: 4, imageColor: false, caret: 'accent', theme: 'Moshe', appearance: 'system',
   smartLists: true, smartTags: true, penMarks: true, inkPaper: 'lined', showCounter: true, pageBackground: false, alwaysLightEditor: false,
   paragraphNumbers: false, sheetListDates: false, previewLines: 4, spellcheck: true, grammar: true, dialect: 0, hebrewSpelling: true, dashSections: null, dashFolded: null,
   // voice (docs/VOICE.md): off until turned on; engine auto | whisper | browser; model tiny | base | small
@@ -276,7 +276,7 @@ export function select(sel, { keepSheet = false } = {}) {
   if (!keepSheet && store) {
     const list = store.sheetList(sel);
     const first = list.sections.flatMap((s) => s.sheets)[0];
-    if (!list.trash) openSheet(first ? first.path : null, { fromList: true });
+    if (!list.trash && !list.media) openSheet(first ? first.path : null, { fromList: true });
   }
   persist();
 }

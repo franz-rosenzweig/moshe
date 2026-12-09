@@ -132,6 +132,18 @@ export class IdbStorage {
     });
   }
 
+  /** A file copied as it is. */
+  async copy(from, to) {
+    checkPath(from); checkPath(to);
+    await this._tx(['files', 'dirs'], 'readwrite', async (files, dirs) => {
+      const one = await promised(files.get(from));
+      if (!one) throw new StorageError('ENOENT', `not there: ${from}`);
+      if (await promised(files.get(to))) throw new StorageError('EEXIST', `already there: ${to}`);
+      files.put({ ...one, path: to, mtime: this._mtime() });
+      this._parents(dirs, to);
+    });
+  }
+
   async removeDir(path) {
     checkPath(path);
     return this._tx(['files', 'dirs'], 'readwrite', async (files, dirs) => {
