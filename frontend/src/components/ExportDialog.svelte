@@ -5,6 +5,7 @@
   import { store, toast, app, theStorage } from '../lib/state.svelte.js';
   import { exportSheets, STYLES, STYLE_ORDER } from '@export';
   import { splitSheet } from '@engine/sheet.js';
+  import { imageRefs, rewriteImages, pathHref } from '@engine/media.js';
 
   let { dialog } = $props();
   const FORMATS = [['text', 'Text'], ['html', 'HTML'], ['epub', 'ePub'], ['pdf', 'PDF'], ['docx', 'DOCX']];
@@ -23,20 +24,14 @@
   let error = $state(null);
   let busy = $state(false);
 
-  // an image's address, written relative to its sheet, made the library's
-  // own path, so the exporter finds its bytes (loaded below) whatever sheet
-  // it is in
-  const resolveIn = (dir, url) => {
-    const parts = dir ? dir.split('/') : [];
-    for (const seg of decodeURI(url).split('/')) { if (seg === '..') parts.pop(); else if (seg && seg !== '.') parts.push(seg); }
-    return parts.join('/');
-  };
-  const IMG = /!\[([^\]]*)\]\(<?([^)\s>]+)>?([^)]*)\)/gu;
   const sheets = $derived(dialog.paths.map((p) => {
     const info = store.sheetInfo(p);
-    const dir = p.slice(0, p.lastIndexOf('/'));
-    const body = splitSheet(store.text(p) || '').body.replace(IMG, (m, alt, url, rest) =>
-      (/^(https?:|data:|blob:)/iu.test(url) ? m : `![${alt}](${encodeURI(resolveIn(dir, url))}${rest})`));
+    // ![](…) and Obsidian's ![[…]] alike, each the library path of the picture it shows (engine/src/media.js)
+    const body = rewriteImages(splitSheet(store.text(p) || '').body, (r) => {
+      if (/^(https?:|data:|blob:)/iu.test(r.url)) return null;
+      const path = store.resolveImage(p, r.url, r.wiki);
+      return path ? `![${r.alt}](${pathHref(path)}${r.title ? ` "${r.title}"` : ''})` : null;
+    });
     return { title: info.title, body, path: p };
   }));
   let images = $state({});
@@ -44,7 +39,7 @@
     const s = theStorage();
     if (!s || !s.rawUrl) return;
     const want = new Set();
-    for (const sh of sheets) for (const m of sh.body.matchAll(IMG)) if (!/^(https?:|data:|blob:)/iu.test(m[2])) want.add(m[2]);
+    for (const sh of sheets) for (const r of imageRefs(sh.body)) if (!/^(https?:|data:|blob:)/iu.test(r.url)) want.add(r.url);
     (async () => {
       const got = {};
       for (const url of want) {

@@ -56,6 +56,7 @@
     ['list', 'List', (v) => toggleBlock(v, '- ')],
     ['list-ordered', 'Numbered List', (v) => toggleBlock(v, '1. ')],
     ['quote', 'Quote', (v) => toggleBlock(v, '> ')],
+    ['image', 'Picture', () => { window.mosheCommand('insert', 'image'); return false; }],
     ['palette', 'Sketch', () => { window.mosheCommand('insert', 'sketch'); return false; }],
     ['undo-2', 'Undo', (v) => undo(v)],
     ['redo-2', 'Redo', (v) => redo(v)],

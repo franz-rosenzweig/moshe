@@ -86,6 +86,10 @@
 .moshe-editor .cm-imgbox img { max-width: 100%; border-radius: 4px; display: block; object-fit: contain; }
 .moshe-editor .cm-imgbox.broken { color: var(--muted); font-size: 0.85em; padding: 8px; border: 1px dashed var(--sep-strong); border-radius: 4px; }
 .moshe-editor .cm-imgcap { position: absolute; left: 6px; bottom: 6px; font-size: 11px; background: rgba(0, 0, 0, 0.55); color: #fff; padding: 1px 6px; border-radius: 4px; }
+/* a large picture: the text's width at most, in colour, its caption under it */
+.moshe-editor .cm-imgbox.large { margin: 10px 0 16px; }
+.moshe-editor .cm-imgbox.large img { max-height: 72vh; width: auto; border-radius: 6px; }
+.moshe-editor .cm-imgbox.large .cm-imgcap { position: static; display: block; background: none; color: var(--muted); font-size: 0.85em; font-style: italic; padding: 5px 0 0; border-radius: 0; }
 
 /* focus: the rest of the text fades while the current line, sentence or paragraph stays */
 .moshe-editor .cm-faded { opacity: var(--ed-dim); transition: opacity 0.15s; }

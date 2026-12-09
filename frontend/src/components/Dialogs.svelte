@@ -25,6 +25,7 @@
     else if (x.kind === 'project') form = { name: x.name || '', color: x.color || null, icon: x.icon || 'book', template: 'novel', goalOn: !!x.goal, goal: x.goal ? { ...x.goal } : { type: 'about', count: 50000, metric: 'words', deadline: null } };
     else if (x.kind === 'goal') form = x.goal ? { ...x.goal, deadlineOn: !!x.goal.deadline } : { type: 'at-least', count: 800, metric: 'words', deadline: null, deadlineOn: false };
     else if (x.kind === 'keywords') form = { add: '', kws: keywordsOf(x.paths) };
+    else if (x.kind === 'name') form = { name: x.value || '' };
     else form = {};
   });
 
@@ -49,6 +50,7 @@
     if (d.kind === 'group') close({ name: form.name.trim() || d.name, color: form.color, icon: form.icon, rules: form.rules });
     else if (d.kind === 'project') close({ name: form.name.trim() || 'New Project', color: form.color, icon: form.icon, template: form.template, goal: form.goalOn ? { ...form.goal, count: Number(form.goal.count) } : null });
     else if (d.kind === 'goal') close({ type: form.type, count: Number(form.count) || 0, metric: form.metric, deadline: form.deadlineOn && form.deadline ? form.deadline : null });
+    else if (d.kind === 'name') close(form.name.trim() || null);
     else close(true);
   }
 
@@ -165,6 +167,15 @@
           <h3>{d.title}</h3>
           {#if d.message}<p>{d.message}</p>{/if}
           <div class="actions"><button class="btn" onclick={() => close(false)}>Cancel</button><button class="btn primary" class:danger-bg={d.danger} onclick={() => close(true)}>{d.ok}</button></div>
+
+        {:else if d.kind === 'name'}
+          <h3>{d.title}</h3>
+          <div class="grid">
+            <label for="n-name">Name:</label>
+            <!-- svelte-ignore a11y_autofocus -->
+            <input id="n-name" class="field" bind:value={form.name} autofocus onfocus={(e) => { const t = e.target, dot = t.value.lastIndexOf('.'); t.setSelectionRange(0, dot > 0 ? dot : t.value.length); }} />
+          </div>
+          <div class="actions"><button class="btn" onclick={() => close(null)}>Cancel</button><button class="btn primary" onclick={done}>{d.ok}</button></div>
 
         {:else if d.kind === 'group'}
           <h3>{d.title}</h3>

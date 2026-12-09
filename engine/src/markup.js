@@ -16,6 +16,8 @@
  *            open?: boolean, close?: boolean}} Line
  */
 
+import { isImageName, isSize } from './media.js';
+
 const HEADING = /^(#{1,6})([ \t]+|$)/u;
 const DIVIDER = /^[ \t]{0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/u;
 const LIST = /^([ \t]*)([-*+•]|\d{1,9}[.)])([ \t]+|$)/u;
@@ -289,6 +291,20 @@ export function parseInline(text, from, to) {
       if (j >= 0) {
         out.push(node('footnote', i, j + 1, [[i, i + 2], [j, j + 1]], [i + 2, j], parseInline(text, i + 2, j)));
         i = j + 1;
+        continue;
+      }
+    }
+    if (c2 === '![' && text[i + 2] === '[') {
+      // Obsidian's embed of a picture: ![[name.png]], ![[name.png|caption]], ![[name.png|300]]
+      // (an embed of a note, ![[Note]], is left to be a link)
+      j = findClose(text, i + 3, to, ']]');
+      const inner = j >= 0 ? text.slice(i + 3, j) : '';
+      const bar = inner.indexOf('|');
+      const name = bar >= 0 ? inner.slice(0, bar) : inner;
+      if (j >= 0 && !inner.includes('\n') && isImageName(name.trim())) {
+        const cap = bar >= 0 && !isSize(inner.slice(bar + 1)) ? i + 3 + bar + 1 : j;
+        out.push(node('image', i, j + 2, [[i, cap], [j, j + 2]], [cap, j], [], { url: name.trim(), title: '', target: [i + 3, i + 3 + name.length], wiki: true }));
+        i = j + 2;
         continue;
       }
     }

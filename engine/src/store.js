@@ -11,6 +11,7 @@ import { readEach } from './storage.js';
 import { conflictOriginal, copyTime, likelyBase, mergeSidecar, mergeText } from './merge.js';
 import { addStats, emptyStats, formatGoal, metricOf, parseGoal, plainText, readMeta, setMeta, sheetPreview, splitSheet, stats } from './sheet.js';
 import { PROJECT_TEMPLATES } from './templates.js';
+import { imageRefs, isPicture, relativeHref, resolveImage, safeName } from './media.js';
 
 export const NOTES = 'Notes', PROJECTS = 'Projects', EXTRAS = 'Extras', TEMPLATES = 'Templates';
 export const SIDECAR = '.moshe.json';
@@ -18,6 +19,7 @@ export const LIBRARY_META = '.moshe/library.json';
 export const TRASH = '.moshe/trash';
 export const TRASH_META = `${TRASH}/${SIDECAR}`;
 export const CONFLICTS = '.moshe/conflicts';
+export const MEDIA = '_media';
 const OLD_COPY = 2 * 86400e3;
 const TOMBSTONE_DAYS = 30;
 
@@ -149,6 +151,7 @@ export class Store {
           }
         } else if (op.op === 'remove') await this.storage.remove(op.path);
         else if (op.op === 'move') await this.storage.move(op.from, op.to);
+        else if (op.op === 'copy') await this.storage.copy(op.from, op.to);
         else if (op.op === 'removeDir') await this.storage.removeDir(op.path);
         else if (op.op === 'mkdir') await this.storage.mkdir(op.path);
       } catch (e) {
@@ -244,6 +247,15 @@ export class Store {
     this._enqueue({ op: 'remove', path });
   }
 
+  /** A file copied as it is (a picture): storage copies the bytes, which the store never reads. */
+  _copyFile(from, to) {
+    this.tree.files.add(to);
+    for (const d of parents(to)) this.tree.dirs.add(d);
+    this._kids = null;
+    if (this._disk.has(from)) { this._put(to, this.text(from)); return; }
+    this._enqueue({ op: 'copy', from, to });
+  }
+
   /** A folder and everything in it, gone. */
   _removeTree(dir) {
     const prefix = dir + '/';
@@ -285,6 +297,15 @@ export class Store {
   /** `name` in `dir`, or "name 2", "name 3"… if that is taken. */
   uniquePath(dir, name) {
     const dot = name.endsWith('.md') ? name.length - 3 : name.length;
+    const stem = name.slice(0, dot), ext = name.slice(dot);
+    let p = joinPath(dir, name);
+    for (let n = 2; this.exists(p) || this._kidsLower(dir).has(baseName(p).toLowerCase()); n++) p = joinPath(dir, `${stem} ${n}${ext}`);
+    return p;
+  }
+
+  /** A file `name` (any kind) in `dir`, or "name 2.jpg", "name 3.jpg"… if that is taken. */
+  uniqueFile(dir, name) {
+    const dot = name.lastIndexOf('.') > 0 ? name.lastIndexOf('.') : name.length;
     const stem = name.slice(0, dot), ext = name.slice(dot);
     let p = joinPath(dir, name);
     for (let n = 2; this.exists(p) || this._kidsLower(dir).has(baseName(p).toLowerCase()); n++) p = joinPath(dir, `${stem} ${n}${ext}`);
@@ -470,6 +491,7 @@ export class Store {
       archived: ordered.filter((p) => p.archived),
       trashCount: this.trash().filter((t) => !this._inProjectTrash(t)).length,
       favoritesCount: this.favorites().length,
+      pictureCount: this.pictureCount(NOTES),
     };
   }
 
@@ -486,6 +508,7 @@ export class Store {
       filters: (this.sget(dir, 'filters', []) || []).map((f) => ({ ...f, path: `filter:${dir}:${f.id}`, parent: dir })),
       trashCount: this.trash().filter((t) => this._inProjectTrash(t) === dir).length,
       favoritesCount: this.favorites(dir).length,
+      pictureCount: this.pictureCount(dir),
     };
   }
 
@@ -518,12 +541,188 @@ export class Store {
     return [...this.projectSheets(dir), ...(this.tree.dirs.has(ex) ? this.subgroups(ex).flatMap((g) => this.sheetsUnder(g)) : [])];
   }
 
+  // ------------------------------------------------------------------ pictures
+  // (media.js) A picture lives beside the sheets that show it, in _media, and
+  // is found the way Obsidian finds it: by its path, or by its name, nearest first.
+
+  /** The library's pictures by name, lower-cased (an ![[name.png]] names only that). */
+  _named() {
+    this._children('');
+    if (this._namedFor !== this._kids) {
+      const m = new Map(), counts = new Map();
+      for (const f of this.tree.files) {
+        if (!isPicture(f)) continue;
+        const k = baseName(f).toLowerCase();
+        const l = m.get(k);
+        if (l) l.push(f); else m.set(k, [f]);
+        const parts = f.split('/');
+        const scope = parts[0] === PROJECTS ? parts.slice(0, 2).join('/') : parts[0];
+        counts.set(scope, (counts.get(scope) || 0) + 1);
+      }
+      this._namedIndex = m;
+      this._pictureCounts = counts;
+      this._namedFor = this._kids;
+    }
+    return this._namedIndex;
+  }
+
+  _pictureFiles() { return { has: (p) => this.tree.files.has(p), named: (n) => this._named().get(n) || [] }; }
+
+  /** The library path of a picture a sheet shows (![](url), or ![[url]] when `wiki`), or null for one on the web. */
+  resolveImage(sheet, url, wiki = false) { return resolveImage(sheet, url, wiki, this._pictureFiles()); }
+
+  /** How many pictures a project (or Notes) has. */
+  pictureCount(scope) { this._named(); return this._pictureCounts.get(scope) || 0; }
+
+  /** Where each sheet shows the picture at `path`: [{sheet, ref}] (media.js imageRefs). `except`: sheets left out. */
+  _refsTo(path, except = null) {
+    const out = [];
+    for (const sheet of this.tree.files) {
+      if (!isSheet(sheet) || (except && except.has(sheet))) continue;
+      const t = this.text(sheet);
+      if (!t || !t.includes('![')) continue;
+      for (const ref of imageRefs(t)) if (this.resolveImage(sheet, ref.url, ref.wiki) === path) out.push({ sheet, ref });
+    }
+    return out;
+  }
+
+  /** One picture and the sheets that show it: {path, name, uses: [{sheet, at}]}. */
+  picture(path) {
+    const uses = [];
+    for (const { sheet, ref } of this._refsTo(path)) if (!uses.some((u) => u.sheet === sheet)) uses.push({ sheet, at: ref.from });
+    return { path, name: baseName(path), uses };
+  }
+
+  /**
+   * The pictures in a project (or in Notes), each with the sheets that show it:
+   * [{path, name, folder, uses: [{sheet, at}]}], folder by folder, by name.
+   * `folder` is the group the picture is beside (its _media's folder).
+   */
+  pictures(scope) {
+    const prefix = scope + '/';
+    const pics = [...this.tree.files].filter((f) => f.startsWith(prefix) && isPicture(f));
+    const uses = new Map(pics.map((p) => [p, []]));
+    for (const sheet of this.tree.files) {
+      if (!isSheet(sheet)) continue;
+      const t = this.text(sheet);
+      if (!t || !t.includes('![')) continue;
+      for (const r of imageRefs(t)) {
+        const u = uses.get(this.resolveImage(sheet, r.url, r.wiki));
+        if (u && !u.some((x) => x.sheet === sheet)) u.push({ sheet, at: r.from });
+      }
+    }
+    const folder = (p) => { const d = dirOf(p); return baseName(d) === MEDIA ? dirOf(d) : d; };
+    return pics.map((p) => ({ path: p, name: baseName(p), folder: folder(p), uses: uses.get(p) }))
+      .sort((a, b) => byName(a.folder, b.folder) || byName(a.name, b.name));
+  }
+
+  /** A file storage has and the store has not heard of yet (a picture just written): known at once. */
+  noteFile(path) {
+    if (this.tree.files.has(path)) return;
+    this.tree.files.add(path);
+    for (const d of parents(path)) this.tree.dirs.add(d);
+    this._kids = null;
+    this.notify([path]);
+  }
+
+  /** Where a new picture for a sheet goes: its folder's _media, under a name not taken there. */
+  newPicturePath(sheetOrDir, name, isDir = false) {
+    const dir = joinPath(isDir ? sheetOrDir : dirOf(sheetOrDir), MEDIA);
+    return this.uniqueFile(dir, safeName(name) || 'Image.png');
+  }
+
+  /**
+   * A picture for a sheet that is not beside it (one from the Media list, say):
+   * brought into the sheet's _media, moved, or copied if another sheet shows it.
+   * → the link the sheet writes for it.
+   */
+  placePicture(path, sheet) {
+    const dir = dirOf(sheet), d = dirOf(path);
+    if (d === dir || d === joinPath(dir, MEDIA)) return relativeHref(dir, path);
+    this._mkdir(joinPath(dir, MEDIA));
+    const to = this.uniqueFile(joinPath(dir, MEDIA), baseName(path));
+    if (this._refsTo(path).length) this._copyFile(path, to); else this._move(path, to);
+    this.notify([path, to]);
+    return relativeHref(dir, to);
+  }
+
+  /**
+   * A sheet moved (or copied) to another folder: the pictures it showed from
+   * beside it brought beside it there, moved, or copied if a sheet staying
+   * behind shows them too; and its links made to point at them. A picture
+   * elsewhere stays where it is, and a ![](…) to it is written from the new
+   * folder. `placed`: pictures already brought for sheets moving with it.
+   */
+  _carryPictures(oldSheet, sheet, except, placed, copy = false) {
+    const text = this.text(sheet);
+    const fromDir = dirOf(oldSheet), dir = dirOf(sheet);
+    if (!text || !text.includes('![') || fromDir === dir) return;
+    let out = '', last = 0, changed = false;
+    const put = (a, b, s) => { out += text.slice(last, a) + s; last = b; changed = true; };
+    for (const r of imageRefs(text)) {
+      const p = this.resolveImage(oldSheet, r.url, r.wiki);
+      if (!p) continue;
+      const beside = placed.has(p) || (this.tree.files.has(p) && (dirOf(p) === fromDir || dirOf(p) === joinPath(fromDir, MEDIA)));
+      if (beside) {
+        let to = placed.get(p);
+        if (!to) {
+          this._mkdir(joinPath(dir, MEDIA));
+          to = this.uniqueFile(joinPath(dir, MEDIA), baseName(p));
+          if (copy || this._refsTo(p, except).length) this._copyFile(p, to); else this._move(p, to);
+          placed.set(p, to);
+        }
+        if (!r.wiki) put(r.urlFrom, r.urlTo, relativeHref(dir, to));
+        else if (baseName(to) !== baseName(p)) put(r.urlFrom, r.urlTo, r.url.slice(0, r.url.lastIndexOf('/') + 1) + baseName(to));
+      } else if (!r.wiki && this.tree.files.has(p)) {
+        const h = relativeHref(dir, p);
+        if (h !== r.url) put(r.urlFrom, r.urlTo, h);
+      }
+    }
+    if (changed) this._put(sheet, out + text.slice(last));
+  }
+
+  /** A picture given a new name, and every sheet that shows it changed to say so.
+   *  → its new path, or null if the name is taken (or empty). */
+  renamePicture(path, name) {
+    let want = safeName(name);
+    if (!want || !this.tree.files.has(path)) return null;
+    const ext = path.slice(path.lastIndexOf('.'));
+    if (!want.toLowerCase().endsWith(ext.toLowerCase())) want += ext;
+    const to = joinPath(dirOf(path), want);
+    if (to === path) return path;
+    if (this.exists(to) || this._kidsLower(dirOf(path)).has(want.toLowerCase())) return null;
+    const shown = this._refsTo(path);
+    this._move(path, to);
+    const bySheet = new Map();
+    for (const { sheet, ref } of shown) (bySheet.get(sheet) || bySheet.set(sheet, []).get(sheet)).push(ref);
+    for (const [sheet, refs] of bySheet) {
+      const text = this.text(sheet);
+      let out = '', last = 0;
+      for (const r of refs) {
+        const s = r.wiki ? r.url.slice(0, r.url.lastIndexOf('/') + 1) + want : relativeHref(dirOf(sheet), to);
+        out += text.slice(last, r.urlFrom) + s;
+        last = r.urlTo;
+      }
+      this._put(sheet, out + text.slice(last));
+    }
+    this.notify([path, to, ...bySheet.keys()]);
+    return to;
+  }
+
+  /** A picture deleted from the library. */
+  removePicture(path) {
+    if (!this.tree.files.has(path) || !isPicture(path)) return;
+    this._removeFile(path);
+    this.notify([path]);
+  }
+
   /**
    * What the sheet list shows for a selection: sections of sheets, one per
    * group (a group shows the sheets of every group inside it).
    * @param {string} sel  a group's path, or all | recent | favorites | trash (the global
    *   filters), or notes-all (the Notes section's All), or
-   *   <project>#favorites | <project>#trash | <project>#pending, or filter:<dir>:<id>
+   *   <project>#favorites | <project>#trash | <project>#pending, or filter:<dir>:<id>;
+   *   or <project>#media, Notes#media: the pictures (pictures()), with no sheets
    */
   sheetList(sel, opts = {}) {
     const sec = (path, name, sheets, depth = 0) => ({ path, name, depth, sheets: sheets.map((p) => this.sheetInfo(p)) });
@@ -541,6 +740,7 @@ export class Store {
       return { title: 'Trash', trash: true, sections: [{ path: sel, name: 'Trash', depth: 0, sheets: [], items }] };
     }
     if (sel.endsWith('#favorites')) return { title: 'Favorites', sections: [sec(sel, 'Favorites', this.favorites(sel.slice(0, -10)))] };
+    if (sel.endsWith('#media')) return { title: 'Media', media: sel.slice(0, -6), sections: [] };
     if (sel.endsWith('#pending')) {
       const dir = sel.slice(0, -8);
       return { title: 'Pending', group: dir, sections: [sec(dir, 'Pending', this.sheetsIn(dir))] };
@@ -847,6 +1047,7 @@ export class Store {
     this._mkdir(dir);
     const out = [];
     const renamed = {};
+    const except = new Set(paths), placed = new Map();
     for (const path of paths) {
       if (!this.tree.files.has(path)) continue;
       const from = dirOf(path);
@@ -855,11 +1056,14 @@ export class Store {
       const meta = this.sheetMeta(path);
       delete meta.glued;
       const to = this.uniquePath(dir, baseName(path));
+      except.add(to);
       if (copy) {
         this._put(to, this.text(path));
         this._setSheetMeta(to, { created: isoNow(this.now()) });
+        this._carryPictures(path, to, except, placed, true);
       } else {
         this._move(path, to);
+        this._carryPictures(path, to, except, placed);
         const order = this.sget(from, 'sheets', null);
         const patch = { [`sheet:${baseName(path)}`]: null };
         if (order) patch.sheets = order.filter((n) => n !== baseName(path));
@@ -1161,8 +1365,10 @@ export class Store {
     this._mkdir(to);
     for (const d of [...this.tree.dirs]) if (d.startsWith(prefix)) this._mkdir(to + d.slice(dir.length));
     for (const f of [...this.tree.files]) {
-      if (!f.startsWith(prefix) || !this._disk.has(f)) continue;
-      this._put(to + f.slice(dir.length), this.text(f));
+      if (!f.startsWith(prefix)) continue;
+      // the sheets and settings, and the pictures and drawings in _media, which the store never reads
+      if (this._disk.has(f)) this._put(to + f.slice(dir.length), this.text(f));
+      else if (isPicture(f) || f.includes(`/${MEDIA}/`)) this._copyFile(f, to + f.slice(dir.length));
     }
     const side = this._sideOf(dir);
     if (this._disk.has(side)) {

@@ -151,7 +151,11 @@
             <label for="s-lw" class="gap">Line Width:</label><span class="gap"><input id="s-lw" class="field n" type="number" step="2" min="30" max="140" bind:value={prefs.lineWidth} /> <em>(Characters)</em></span>
             <label for="s-fs">Font Size:</label><span><input id="s-fs" class="field n" type="number" min="10" max="40" bind:value={prefs.fontSize} /> <em>(⌘+ ⌘− ⌘0)</em></span>
             <label class="gap"><input type="checkbox" bind:checked={prefs.imagePreviews} /> Image Previews:</label>
-            <span class="gap"><input class="field n" type="number" min="3" max="8" bind:value={prefs.imageLines} disabled={!prefs.imagePreviews} /> <em>(Lines)</em><br /><label><input type="checkbox" bind:checked={prefs.imageColor} disabled={!prefs.imagePreviews} /> Full Color</label></span>
+            <span class="gap radios stack">
+              <label><input type="radio" bind:group={prefs.imageSize} value="large" disabled={!prefs.imagePreviews} /> Large</label>
+              <label><input type="radio" bind:group={prefs.imageSize} value="small" disabled={!prefs.imagePreviews} /> Small: <input class="field n" type="number" min="3" max="8" bind:value={prefs.imageLines} disabled={!prefs.imagePreviews} /> <em>(Lines)</em></label>
+              {#if prefs.imageSize === 'small'}<label><input type="checkbox" bind:checked={prefs.imageColor} disabled={!prefs.imagePreviews} /> Full Color</label>{/if}
+            </span>
             <span class="lbl gap">Insertion Point:</span>
             <span class="gap radios">
               {#each [['text', 'Text Color'], ['accent', 'Accent Color']] as [v, l]}<label><input type="radio" bind:group={prefs.caret} value={v} /> {l}</label>{/each}
@@ -383,6 +387,7 @@
   .row.end { align-items: center; }
   .grow { flex: 1; }
   .radios label { display: flex; gap: 4px; align-items: center; }
+  .radios.stack { flex-direction: column; align-items: flex-start; gap: 6px; }
   .rule { grid-column: 1 / -1; width: 100%; border: 0; border-top: 1px solid var(--sep); margin: 14px 0 4px; }
   .center { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
   .center ul { text-align: left; margin: 0; }

@@ -78,6 +78,12 @@ export class BridgeStorage {
 
   async remove(path) { await this._call('remove', { path }); }
   async move(from, to) { await this._call('move', { from, to }); }
+  /** A file copied as it is (a picture): its bytes read where the shell serves them and written back with writeBytes. */
+  async copy(from, to) {
+    const r = await fetch(this.rawUrl(from));
+    if (!r.ok) throw new StorageError('ENOENT', `not there: ${from}`);
+    await this.writeRaw(to, await r.blob());
+  }
   async mkdir(path) { await this._call('mkdir', { path }); }
   async removeDir(path) { return (await this._call('removeDir', { path })) !== false; }
 

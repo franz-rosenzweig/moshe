@@ -22,8 +22,10 @@
   import { focusMode } from '../editor/focus.js';
   import { sheetLinks } from '../editor/links.js';
   import { app, prefs, store, toast, theStorage, openSheet, revealSheet } from '../lib/state.svelte.js';
-  import { openMenu, openDialog } from '../lib/ui.svelte.js';
+  import { ui, openMenu, openDialog } from '../lib/ui.svelte.js';
   import { counters, clearCounter } from '../lib/counter.svelte.js';
+  import { savePictures, pickPictureFiles, isPictureFile, canKeepPictures } from '../lib/pictures.js';
+  import { imageRefs } from '@engine/media.js';
   import { stats } from '@engine/sheet.js';
   import '../editor/editor.css';
   import { proof, proofIgnored, configureProof, findingAt, applySuggestion, findingKey, KIND_NAMES, checkField, showChecked, unshowChecked, checkedById } from '../editor/proof.js';
@@ -74,12 +76,15 @@
 
   // pictures drawn again (a sketch edited): their address changes, so the preview loads anew
   const redrawn = new Map();
-  function imageUrl(url) {
+  function imageUrl(url, wiki = false) {
     if (!url) return null;
     if (/^(https?:|data:|blob:)/u.test(url)) return url;
     const s = theStorage();
     if (!s || !s.rawUrl || !current) return null;
-    const p = libraryPath(url), raw = s.rawUrl(p), v = redrawn.get(p);
+    // found as Obsidian finds it: beside the sheet, or an ![[name.jpg]] by its name (engine/src/media.js)
+    const p = store.resolveImage(current, url, wiki);
+    if (!p) return null;
+    const raw = s.rawUrl(p), v = redrawn.get(p);
     return v ? `${raw}${raw.includes('?') ? '&' : '?'}v=${v}` : raw;
   }
 
@@ -104,7 +109,7 @@
       EditorView.perLineTextDirection.of(true),
       search({ top: true }),
       markup({
-        font: measureFont, imageUrl, imagePreviews: () => prefs.imagePreviews, imageLines: () => prefs.imageLines,
+        font: measureFont, imageUrl, imagePreviews: () => prefs.imagePreviews, imageLines: () => prefs.imageLines, imageLarge: () => prefs.imageSize !== 'small',
         imageColor: () => prefs.imageColor, firstLineIndent: () => prefs.firstLineIndent,
       }),
       shortInserts(() => {}),
@@ -286,8 +291,18 @@
     }
     reconfigure();
     countNow();
-    if (app.pendingJump && app.pendingJump.path === p) { const h = app.pendingJump.heading; app.pendingJump = null; setTimeout(() => jumpToHeading(h), 30); }
+    if (app.pendingJump && app.pendingJump.path === p) { const j = app.pendingJump; app.pendingJump = null; setTimeout(() => (j.at != null ? jumpTo(j.at) : jumpToHeading(j.heading)), 30); }
   }
+
+  /** The cursor to a place in this sheet (a picture shown there), scrolled into view. */
+  function jumpTo(at) {
+    if (!view) return;
+    const pos = Math.min(at, view.state.doc.length);
+    view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
+    view.focus();
+  }
+  // a jump asked for in the sheet already open
+  $effect(() => { const j = app.pendingJump; if (j && j.at != null && view && j.path === current) { app.pendingJump = null; setTimeout(() => jumpTo(j.at), 30); } });
 
   /** The cursor to a heading of this sheet, scrolled to the top. */
   function jumpToHeading(heading) {
@@ -382,7 +397,14 @@
   /** Someone else changed the file: taken now if nothing here is unsaved, merged at the next save if something is. */
   function external(ev) {
     if (!current || !view) return;
-    if (ev.renamed && ev.renamed[current]) { current = ev.renamed[current]; return; }
+    if (ev.renamed && ev.renamed[current]) {
+      current = ev.renamed[current];
+      // moved to another group, its links to the pictures that went with it changed: shown now
+      // (with something unsaved, the next save merges them in)
+      const moved = store.openSheet(current);
+      if (moved && !dirty && !inFlight && moved.body !== view.state.doc.toString()) { replaceDoc(moved.body); base = moved.body; }
+      return;
+    }
     if (!ev.external || !ev.paths.includes(current)) return;
     const sheet = store.openSheet(current);
     if (!sheet) return;
@@ -423,6 +445,8 @@
     if (img) {
       const sk = sketchOnLine(v, v.posAtDOM(img));
       if (sk) { e.preventDefault(); sketch(v, sk); return true; }
+      const pic = pictureOnLine(v, v.posAtDOM(img));
+      if (pic) { e.preventDefault(); ui.photo = { path: pic, list: [pic] }; return true; }
     }
     const pr = !dbl && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.button === 0 && (t.closest('[data-heb]') || t.closest('[data-check]') || t.closest('[data-proof]'));
     if (pr) {
@@ -519,36 +543,54 @@
     return true;
   }
 
+  /** Pictures pasted, dropped or picked: saved in _media beside the sheet (lib/pictures.js),
+   *  each on a line of its own where they came in. One dragged from the Media list is
+   *  brought beside the sheet first. */
   function addImages(e, v, dt) {
-    const files = dt && [...(dt.files || [])].filter((f) => /^image\//u.test(f.type));
-    if (!files || !files.length || !current) return false;
-    const s = theStorage();
-    if (!s || !s.writeRaw) { toast('Images can’t be added here yet.'); return true; }
+    if (!current) return false;
+    if (e.type === 'drop' && ui.drag && ui.drag.kind === 'media') {
+      e.preventDefault();
+      const paths = ui.drag.paths;
+      ui.drag = null;
+      insertPictures(v, paths, v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head);
+      return true;
+    }
+    const files = dt && [...(dt.files || [])].filter(isPictureFile);
+    if (!files || !files.length) return false;
     e.preventDefault();
+    if (!canKeepPictures()) { toast('Pictures can’t be kept here'); return true; }
     const at = e.type === 'drop' ? v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head : v.state.selection.main.head;
-    const dir = current.slice(0, current.lastIndexOf('/'));
+    const sheet = current;
     (async () => {
-      const parts = [];
-      for (const f of files) {
-        const ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace(/\+.*$/u, '');
-        const base = (f.name && !/^image\.\w+$/u.test(f.name) ? f.name.replace(/\.[^.]+$/u, '') : `Image ${new Date().toISOString().slice(0, 19).replace(/[T:]/gu, '-')}`).replace(/[\\/:*?"<>|#^[\]]/gu, ' ').trim();
-        let name = `${base}.${ext}`;
-        for (let n = 2; store.exists(`${dir}/_media/${name}`); n++) name = `${base} ${n}.${ext}`;
-        try {
-          await s.writeRaw(`${dir}/_media/${name}`, f);
-          store.makeDirs(`${dir}/_media`);
-          parts.push(`![](_media/${encodeURI(name)})`);
-        } catch (err) { toast(`Could not add the image: ${err.message}`); }
-      }
-      if (!parts.length) return;
-      const line = v.state.doc.lineAt(Math.min(at, v.state.doc.length));
-      const own = line.text.trim() === '';
-      const insert = own ? parts.join('\n') : `\n${parts.join('\n')}\n`;
-      const pos = own ? line.from : line.to;
-      v.dispatch({ changes: { from: pos, to: own ? line.to : pos, insert }, selection: { anchor: pos + insert.length }, userEvent: 'input' });
-      await store.scanChanges();
+      const paths = await savePictures(files, { sheet });
+      if (paths.length && current === sheet) putPictureLines(v, paths.map((p) => `![](${store.placePicture(p, sheet)})`), at);
     })();
     return true;
+  }
+
+  /** Lines showing pictures, at a place: on its line if that is empty, else after it. */
+  function putPictureLines(v, lines, at) {
+    const line = v.state.doc.lineAt(Math.min(at, v.state.doc.length));
+    const own = line.text.trim() === '';
+    const insert = own ? lines.join('\n') : `\n${lines.join('\n')}\n`;
+    const pos = own ? line.from : line.to;
+    v.dispatch({ changes: { from: pos, to: own ? line.to : pos, insert }, selection: { anchor: pos + insert.length }, userEvent: 'input', scrollIntoView: true });
+  }
+
+  /** Pictures of the library (from the Media list) into this sheet: brought beside it, then shown. */
+  async function insertPictures(v, paths, at = v.state.selection.main.head) {
+    const sheet = current;
+    const lines = paths.map((p) => `![](${store.placePicture(p, sheet)})`);
+    await store.flush();          // moved or copied before the preview asks for it
+    if (current === sheet) { putPictureLines(v, lines, at); v.focus(); }
+  }
+
+  /** The picture on a line (its preview double-clicked): its path in the library. */
+  function pictureOnLine(v, pos) {
+    const line = v.state.doc.lineAt(pos);
+    const r = imageRefs(line.text)[0];
+    const p = r && current && store.resolveImage(current, r.url, r.wiki);
+    return p && store.exists(p) ? p : null;
   }
 
   /** Right-click in the text: the markup and Split Here. */
@@ -573,6 +615,7 @@
       { label: 'Link', key: '⌘K', action: () => insertLinkCmd(v) },
       { label: 'Footnote', action: () => { const s = v.state.selection.main; v.dispatch({ changes: { from: s.to, insert: '^[]' }, selection: { anchor: s.to + 2 } }); v.focus(); } },
       { sep: true },
+      { label: 'Insert Picture…', action: () => pickImages(v) },
       { label: 'Insert Sketch…', action: () => sketch(v) },
       { label: 'Split Here…', action: () => splitHere(v) },
     ]);
@@ -655,7 +698,7 @@
   $effect(() => { const p = path; if (view && p !== current) load(p); });
   $effect(() => {
     // settings that change how the text reads: the view reconfigured
-    prefs.font; prefs.fontSize; prefs.firstLineIndent; prefs.imagePreviews; prefs.imageLines; prefs.imageColor; prefs.smartTags; prefs.spellcheck; prefs.paragraphNumbers;
+    prefs.font; prefs.fontSize; prefs.firstLineIndent; prefs.imagePreviews; prefs.imageSize; prefs.imageLines; prefs.imageColor; prefs.smartTags; prefs.spellcheck; prefs.paragraphNumbers;
     app.typewriter.highlight; app.typewriter.fixed;
     if (view) view.dispatch({ effects: dynamic.reconfigure(dynExt()) });
   });
@@ -727,6 +770,7 @@
           default: return false;
         }
         break;
+      case 'insertPicture': await insertPictures(v, [arg]); break;
       case 'split': splitAtSelection(v); break;
       case 'moveLine': (Number(arg) < 0 ? moveLineUp : moveLineDown)(v); break;
       case 'find':
@@ -842,10 +886,7 @@
 
   /** Insert › Image: pictures chosen from the device, saved beside the sheet. */
   function pickImages(v) {
-    const input = document.createElement('input');
-    input.type = 'file'; input.accept = 'image/*'; input.multiple = true;
-    input.onchange = () => addImages({ preventDefault() {}, type: 'paste' }, v, { files: input.files });
-    input.click();
+    pickPictureFiles().then((files) => { if (files.length) addImages({ preventDefault() {}, type: 'paste' }, v, { files }); });
   }
 
   /** Copy as Markdown, HTML or Rich Text: the selection, or the whole sheet. */

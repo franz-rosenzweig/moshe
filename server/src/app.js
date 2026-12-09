@@ -208,6 +208,7 @@ export async function createApp(cfg) {
         case 'write': { const out = await files.write(String(b.path), String(b.text ?? '')); changed([String(b.path)]); return send(res, 200, out); }
         case 'remove': await files.remove(String(b.path)); changed([String(b.path)]); return send(res, 200, null);
         case 'move': await files.move(String(b.from), String(b.to)); changed([String(b.from), String(b.to)]); return send(res, 200, null);
+        case 'copy': await files.copy(String(b.from), String(b.to)); changed([String(b.to)]); return send(res, 200, null);
         case 'mkdir': await files.mkdir(String(b.path)); return send(res, 200, null);
         case 'removeDir': return send(res, 200, await files.removeDir(String(b.path)));
         default: return send(res, 404, { error: 'no such operation' });

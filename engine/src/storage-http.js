@@ -42,6 +42,7 @@ export class HttpStorage {
   write(path, text) { return this._call('write', { path, text }); }
   remove(path) { return this._call('remove', { path }); }
   move(from, to) { return this._call('move', { from, to }); }
+  copy(from, to) { return this._call('copy', { from, to }); }
   mkdir(path) { return this._call('mkdir', { path }); }
   removeDir(path) { return this._call('removeDir', { path }); }
 
