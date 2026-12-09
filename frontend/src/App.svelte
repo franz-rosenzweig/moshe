@@ -6,6 +6,7 @@
   import Library from './components/Library.svelte';
   import SheetList from './components/SheetList.svelte';
   import EditorPane from './components/EditorPane.svelte';
+  import Counter from './components/Counter.svelte';
   import Dashboard from './components/Dashboard.svelte';
   import Menu from './components/Menu.svelte';
   import Dialogs from './components/Dialogs.svelte';
@@ -479,12 +480,13 @@
     {#if showList}
       <div class="col list" style:width={narrow.on ? null : `${widthOf('list')}px`} style:left={slide && showLib ? `${widthOf('lib')}px` : null}>
         {#if !narrow.on && !slide}<div class="edge right" role="separator" aria-orientation="vertical" aria-label="Sheet list width" title="Drag to resize; double-click for the usual width" onpointerdown={(e) => resize(e, 'list', 1)} ondblclick={() => resetWidth('list')}></div>{/if}
-        <div class="bar right chrome">
+        <div class="bar chrome">
           {#if narrow.on}
-            <button class="back" onclick={() => (app.phone = 'library')}><Icon name="chevron-left" size={20} stroke={2} /> {app.project ? store.projectNode(app.project).name : 'Library'}</button>
+            <button class="back" onclick={() => (app.phone = 'library')}><Icon name="chevron-left" size={20} stroke={2} /> <span class="t">{app.project ? store.projectNode(app.project).name : 'Library'}</span></button>
           {:else if !showLib}
-            <button class="tb" title="Show Library (⌘1)" onclick={() => panes(3)} style="margin-right:auto"><Icon name="sidebar-left" size={19} /></button>
+            <button class="tb" title="Show Library (⌘1)" onclick={() => panes(3)}><Icon name="sidebar-left" size={19} /></button>
           {/if}
+          <span class="grow"></span>
           <button class="tb" class:on={filtering} title="Filter" onclick={() => (filtering = !filtering)}><Icon name="list-filter" size={18} /></button>
           <button class="tb" title="New Handwritten Sheet" onclick={() => newHandwrittenSheet()}><Icon name="pen-tool" size={18} /></button>
           <button class="tb" title="New Sheet (⌘N)" onclick={() => newSheet()}><Icon name="square-pen" size={18} /></button>
@@ -496,7 +498,7 @@
       <div class="col editor">
         <div class="bar chrome">
           {#if narrow.on}
-            <button class="back" onclick={() => (app.phone = 'list')}><Icon name="chevron-left" size={20} stroke={2} /> {listTitle}</button>
+            <button class="back" onclick={() => (app.phone = 'list')}><Icon name="chevron-left" size={20} stroke={2} /> <span class="t">{listTitle}</span></button>
           {:else if slide || app.panes === 1}
             <button class="tb" title="Show Sheets (⌘2)" onclick={() => panes(2)}><Icon name="sidebar-left" size={19} /></button>
           {/if}
@@ -506,6 +508,7 @@
             <button title="Forward" disabled={!app.future.length} onclick={forward}><Icon name="chevron-right" size={17} stroke={2} /></button>
           </div>
           <span class="grow"></span>
+          <Counter />
           {#if app.unsaved}<span class="unsaved" title="The server could not be reached. The text is kept in this browser and sent as soon as it can be.">Not saved yet — retrying</span>{/if}
           <button class="tb" class:on={app.interfaceHidden} title={app.interfaceHidden ? 'Leave Focus Mode (⌘.)' : 'Focus Mode (⌘.): only the page'} onclick={toggleInterface}><Icon name="focus" size={18} /></button>
           <button class="tb" title="Export (⇧⌘P)" onclick={exportCurrent}><Icon name="share" size={19} /></button>
@@ -561,11 +564,12 @@
   .editor { flex: 1; min-width: 0; background: var(--editor-bg); }
   .dash { width: 300px; flex: none; border-left: 1px solid var(--sep); background: var(--sidebar-bg); }
   .bar { height: 56px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 12px; }
-  .bar.right { justify-content: flex-end; }
   .lib .bar { justify-content: flex-end; padding-right: 7px; }
   .lib .bar.traffic { padding-left: 78px; }
   /* the Mac shell's traffic lights float over whichever pane comes first; in full screen they are gone */
   .window.shell > .col:first-child > .bar { padding-left: 78px; }
+  /* the sheet list first, the library hidden: wide enough for the lights and its four buttons (78 + 4 × 38 + 3 × 6 + 8), whatever width it was dragged to */
+  .window.shell > .col.list:first-child { min-width: 256px; }
   :global(html.moshe-fullscreen) .window.shell > .col:first-child > .bar { padding-left: 12px; }
   .editor .bar { padding-left: 8px; }
   .grow { flex: 1; }
@@ -582,7 +586,9 @@
   .window.slide > .col.lib, .window.slide > .col.list { position: absolute; top: 0; bottom: 0; left: 0; z-index: 31; box-shadow: 6px 0 24px rgba(0, 0, 0, 0.16); }
   .drawer-scrim { position: absolute; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.12); }
   .phone-title { font-size: 28px; font-weight: 700; margin-right: auto; padding-left: 6px; color: var(--text-strong); }
-  .back { border: 0; background: none; color: var(--accent-fg); display: flex; align-items: center; gap: 2px; font-size: 16px; margin-right: auto; padding: 0; max-width: 60vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .back { border: 0; background: none; color: var(--accent-fg); display: flex; align-items: center; gap: 2px; font-size: 16px; margin-right: auto; padding: 0; max-width: 60vw; min-width: 0; flex: 0 100 auto; }   /* its title gives way before the counter does */
+  .back :global(svg) { flex: none; }
+  .back .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .hide-phone { display: none; }
   .dash.sheet { position: fixed; left: 0; right: 0; bottom: 0; top: 18vh; width: auto; z-index: 45; border: 0; border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18); }
   .grab { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); width: 40px; height: 5px; border-radius: 3px; border: 0; background: var(--sep-strong); z-index: 2; padding: 0; }

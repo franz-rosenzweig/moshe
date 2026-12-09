@@ -4,6 +4,7 @@
   // second editor beside it on request (translation mode puts a sheet's
   // counterpart there, paragraph beside paragraph).
   import Editor from './Editor.svelte';
+  import Counter from './Counter.svelte';
   import InkPage from './InkPage.svelte';
   import Icon from './Icon.svelte';
   import { app, store, openSheet } from '../lib/state.svelte.js';
@@ -76,10 +77,10 @@
         <div class="inkside">
           {#key ink.drawing}<InkPage inkPath={ink.drawing} svgPath={ink.picture} sheet={ink.sheet} typing={app.inkTyping} ontype={() => (app.inkTyping = !app.inkTyping)} />{/key}
         </div>
-        {#if app.inkTyping}<div class="textside"><Editor bind:this={first} path={ink.sheet} {register} /></div>{/if}
+        {#if app.inkTyping}<div class="textside"><Editor bind:this={first} path={ink.sheet} {register} counted="main" /></div>{/if}
       </div>
     {:else if sheets.length === 1}
-      <Editor bind:this={first} path={sheets[0]} {register} />
+      <Editor bind:this={first} path={sheets[0]} {register} counted="main" />
     {:else}
       <div class="stack scroll">
         {#each sheets as p, i (p)}
@@ -97,6 +98,7 @@
     <div class="ed second" class:dim={app.dimSecond}>
       <div class="second-bar">
         <span class="second-title">{pair ? (pair.side === 'original' ? 'Translation' : 'Original') : 'Second Editor'}{#if counts && counts.lines} · {counts.done} of {counts.lines} paragraphs{/if}</span>
+        <span class="second-count"><Counter which="second" /></span>
         <button class="rings" title="Second editor" onclick={(e) => menuUnder(e.currentTarget, [
           { label: 'Swap Editors', action: () => { const a = app.sheet; openSheet(other); app.second = a; } },
           { label: app.splitVertical ? 'Arrange Left/Right' : 'Arrange Top/Bottom', action: () => { app.splitVertical = !app.splitVertical; } },
@@ -106,7 +108,7 @@
         ], 'right')}><Icon name="circle-ellipsis" size={15} /></button>
       </div>
       {#key other}
-        <Editor bind:this={secondEditor} path={other} {register} />
+        <Editor bind:this={secondEditor} path={other} {register} counted="second" />
       {/key}
     </div>
   {/if}
@@ -122,7 +124,8 @@
   .ed.second.dim:focus-within { opacity: 1; }
   .second-bar { position: absolute; top: 6px; left: 12px; right: 12px; display: flex; align-items: center; z-index: 2; pointer-events: none; }
   .second-title { font-size: 11px; font-weight: 600; color: var(--section); text-transform: uppercase; letter-spacing: 0.05em; }
-  .rings { margin-left: auto; border: 0; background: none; color: var(--icon-dim); pointer-events: auto; display: flex; padding: 2px; border-radius: 4px; }
+  .second-count { margin-left: auto; display: flex; align-items: center; pointer-events: auto; }
+  .rings { border: 0; background: none; color: var(--icon-dim); pointer-events: auto; display: flex; padding: 2px; border-radius: 4px; }
   .rings:hover { color: var(--icon); background: var(--hint-bg); }
   .inkpane { height: 100%; display: flex; }
   .inkside { flex: 1; min-width: 0; min-height: 0; }

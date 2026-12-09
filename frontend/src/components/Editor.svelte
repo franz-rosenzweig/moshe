@@ -23,7 +23,7 @@
   import { sheetLinks } from '../editor/links.js';
   import { app, prefs, store, toast, theStorage, openSheet, revealSheet } from '../lib/state.svelte.js';
   import { openMenu, openDialog } from '../lib/ui.svelte.js';
-  import { goalFor } from '../lib/actions.js';
+  import { counters, clearCounter } from '../lib/counter.svelte.js';
   import { stats } from '@engine/sheet.js';
   import '../editor/editor.css';
   import { proof, proofIgnored, configureProof, findingAt, applySuggestion, findingKey, KIND_NAMES, checkField, showChecked, unshowChecked, checkedById } from '../editor/proof.js';
@@ -34,9 +34,9 @@
   import { penMarks, commitWriting, holdWriting, dropWriting } from '../editor/pen.js';
   import { snapBetweenWords } from '@engine/pen.js';
   import { readSketch } from '@engine/sketch.js';
-  import Icon from './Icon.svelte';
 
-  let { path, stacked = false, onactive = null, register = null } = $props();
+  // counted: 'main' or 'second', the Counter (in a bar) that shows this editor's count and goal
+  let { path, stacked = false, onactive = null, register = null, counted = null } = $props();
 
   let host;
   let view = null;
@@ -909,48 +909,25 @@
     const label = { words: n === 1 ? 'Word' : 'Words', characters: n === 1 ? 'Character' : 'Characters', sentences: n === 1 ? 'Sentence' : 'Sentences', paragraphs: n === 1 ? 'Paragraph' : 'Paragraphs', pages: n === 1 ? 'Page' : 'Pages' }[app.counter] || 'Words';
     return `${n.toLocaleString()} ${label}`;
   });
-  const COUNTERS = ['words', 'characters', 'sentences', 'paragraphs', 'pages'];
-
-  // the sheet's goal at the editor's top right: a ring, and its popover
+  // the sheet's goal: a ring beside the counter
   const goalNow = $derived.by(() => {
     app.version;
     if (stacked || !path || !counts || !store.exists(path)) return null;
     const info = store.sheetInfo(path);
     return info && info.goal ? { goal: info.goal, g: store.goalProgress(info.goal, counts) } : null;
   });
-  let goalPop = $state(null);
-  const GOAL_UNIT = { words: 'words', characters: 'characters', 'characters-no-spaces': 'characters', sentences: 'sentences', paragraphs: 'paragraphs', lines: 'lines', pages: 'pages', 'reading-time': 'min' };
-  const GOAL_TYPE = { 'at-least': 'at least', 'at-most': 'at most', about: 'about', daily: 'every day' };
+  const me = {};
+  $effect(() => {
+    if (!counted || stacked) return;
+    counters[counted] = { text: counterText, sel: !!selectionCounts, goal: goalNow, path, owner: me };
+  });
+  onDestroy(() => { if (counted) clearCounter(counted, me); });
 </script>
 
 <div class="wrap" class:stacked>
   <div bind:this={host} class="moshe-editor" class:stacked class:revision={app.revision} class:rev-one={app.revision && !!app.revisionKind} class:rev-annotation={app.revision && app.revisionKind === 'annotation'} class:rev-comment={app.revision && app.revisionKind === 'comment'} class:rev-mark={app.revision && app.revisionKind === 'mark'} class:rev-delete={app.revision && app.revisionKind === 'delete'} class:rev-insert={app.revision && app.revisionKind === 'insert'} class:marker={app.typewriter.marker} class:page={prefs.pageBackground && !stacked}
     style="--ed-font:{fontOf()};--ed-size:{prefs.fontSize}px;--ed-lh:{prefs.lineHeight * 1.06};--ed-width:{prefs.lineWidth};--ed-para:{prefs.paragraphSpacing * 0.5}em;--ed-cursor:{prefs.caret === 'text' ? 'var(--ed-text)' : 'var(--accent-fg)'}"></div>
-  {#if prefs.showCounter && !stacked && counterText}
-    <button class="counter" class:sel={!!selectionCounts} class:ringed={!!goalNow} title="Click to count something else"
-      onclick={() => { app.counter = COUNTERS[(COUNTERS.indexOf(app.counter) + 1) % COUNTERS.length]; }}>{counterText}</button>
-  {/if}
-  {#if goalNow}
-    <button class="goalring" class:done={goalNow.g.reached} class:over={goalNow.g.over} style="--p:{Math.min(1, goalNow.g.fraction)}" title="Goal"
-      aria-label="Goal: {goalNow.g.value.toLocaleString()} of {goalNow.g.target.toLocaleString()}" onclick={(e) => { goalPop = e.currentTarget.getBoundingClientRect(); }}></button>
-  {/if}
 </div>
-
-{#if goalPop && goalNow}
-  {@const g = goalNow.g}
-  <div class="scrim" onmousedown={() => (goalPop = null)} role="presentation"></div>
-  <div class="goalpop popover" role="dialog" aria-label="Goal" style="left:{Math.max(8, Math.min(goalPop.left + goalPop.width / 2 - 100, innerWidth - 208))}px;top:{goalPop.bottom + 8}px">
-    <div class="bigring" class:done={g.reached} class:over={g.over}>
-      <svg viewBox="0 0 150 150" aria-hidden="true">
-        <circle class="disc" cx="75" cy="75" r="61" />
-        <circle class="arc" cx="75" cy="75" r="68" pathLength="100" stroke-dasharray="{Math.max(0.01, Math.min(1, g.fraction) * 100)} 100" transform="rotate(-90 75 75)" />
-      </svg>
-      <div><small>{g.reached ? 'Done' : 'Already'}</small><b>{g.value.toLocaleString()}</b><small>{GOAL_UNIT[goalNow.goal.metric] || 'words'}</small></div>
-    </div>
-    <p>of {GOAL_TYPE[goalNow.goal.type] || ''}<br /><b>{g.target.toLocaleString()}</b> {GOAL_UNIT[goalNow.goal.metric] || 'words'}{#if goalNow.goal.deadline}<br /><span class="dim">by {goalNow.goal.deadline}{#if g.perDay !== undefined} · {g.perDay.toLocaleString()} a day{/if}</span>{/if}</p>
-    <button class="link" onclick={() => { goalPop = null; goalFor({ sheet: true, path, goal: goalNow.goal }); }}>Edit Goal…</button>
-  </div>
-{/if}
 
 <svelte:window bind:innerHeight={winH} />
 
@@ -1016,30 +993,6 @@
 <style>
   .wrap { position: relative; height: 100%; min-height: 0; }
   .wrap.stacked { height: auto; }
-  .counter {
-    position: absolute; top: 26px; right: 28px; border: 0; background: none; color: var(--muted);
-    font-size: 13px; padding: 2px 4px; border-radius: 4px; cursor: default; font-variant-numeric: tabular-nums;
-  }
-  .counter.sel { color: var(--accent-fg); }
-  .counter.ringed { right: 50px; }
-  .goalring { position: absolute; top: 30px; right: 30px; width: 15px; height: 15px; border-radius: 50%; border: 0; padding: 0; cursor: default;
-    background: conic-gradient(#0a84ff calc(var(--p) * 360deg), var(--sel-grey) 0); -webkit-mask: radial-gradient(circle, transparent 3.5px, #000 4px); mask: radial-gradient(circle, transparent 3.5px, #000 4px); }
-  .goalring.done { background: #34c759; }
-  .goalring.over { background: #ff3b30; }
-  .goalpop { position: fixed; z-index: 50; width: 200px; padding: 16px 12px 12px; background: var(--hud-bg, var(--popover-bg)); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; font-size: 13px; }
-  .goalpop p { margin: 0; line-height: 1.4; }
-  .goalpop .dim { color: var(--muted); font-size: 11px; }
-  .goalpop .link { border: 0; background: none; color: #0a84ff; font-size: 12px; padding: 0; }
-  .bigring { width: 150px; height: 150px; position: relative; --ring: #0a84ff; }
-  .bigring.done { --ring: #34c759; }
-  .bigring.over { --ring: #ff3b30; }
-  .bigring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .bigring .disc { fill: color-mix(in srgb, var(--ring) 14%, transparent); }
-  .bigring .arc { fill: none; stroke: var(--ring); stroke-width: 12; stroke-linecap: round; }
-  .bigring > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .bigring b { font-size: 34px; font-weight: 400; font-variant-numeric: tabular-nums; line-height: 1.15; }
-  .bigring small { font-size: 12px; }
-  .counter:hover { background: var(--hint-bg); }
   .scrim { position: fixed; inset: 0; z-index: 49; }
   .proofpop { position: fixed; z-index: 50; width: 280px; padding: 10px 12px; background: var(--hud-bg, var(--popover-bg)); display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
   .proofpop p { margin: 0; line-height: 1.4; color: var(--text); }
