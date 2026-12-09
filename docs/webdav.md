@@ -31,13 +31,21 @@ To stop, choose **Nothing (another app syncs this folder)** and press **Stop Syn
 
 ## Another WebDAV server
 
-**A WebDAV folder** syncs the library with any other WebDAV server instead, like Nextcloud or a Synology: type the folder's full WebDAV address, the user and the password. It works the same way, and the server only needs to store the files.
+**A WebDAV folder** syncs the library with any other WebDAV server instead, like Nextcloud or a Synology: type the folder's full WebDAV address, the user and the password. It works the same way, pictures and all, and the server only needs to store the files.
 
 ## How it stays safe
 
 This sync knows more than a tool that only moves files. For every file it remembers the text both sides last agreed on, so when a sheet was changed on the phone and on the server since then, it merges the two against that text, paragraph by paragraph, instead of keeping one and losing the other. It only writes a file on the server if the server's file is still the one it merged with, so nothing written there in the meantime is ever overwritten; that file just waits for the next round. A sheet deleted on one side and changed on the other is kept, with the change.
 
-It carries the sheets, the folders' `.moshe.json`, the library's settings and the Trash. Pictures in `_media` aren't carried, so a picture you add on the phone stays on the phone for now, and the other way round. The address and the token are kept on the device, never in the library.
+It carries the sheets, the folders' `.moshe.json`, the library's settings, the Trash, and the pictures in the `_media` folders. The address and the token are kept on the device, never in the library.
+
+## Pictures
+
+A photo you add on the phone reaches the server and the Mac, and a picture added on the Mac reaches the phone. The pictures go after the text, in the background, so a big photo never holds up a sheet you just wrote: the sheets get there first, and the pictures follow.
+
+A picture always goes whole, as it is, and is never merged. One changed on one side only goes to the other. One deleted on one side and left alone on the other is deleted on both, and if the other side replaced it instead, the replacement is kept. If the same picture was replaced on both sides with two different ones, the newer keeps its name and the older is kept beside it as "name (older).jpg", so you'll find both in the project's **Media** and can delete the one you don't want. Nothing is overwritten without a copy.
+
+The server checks every picture that comes in against the fingerprint the phone made of it, so a photo can't arrive damaged; one that doesn't match waits and goes again. Everything in a `_media` folder is carried, up to 32 MB a file, which is more than any phone photo. A bigger file, like a video, stays where it is. **Status** says how many pictures the last sync sent and took, once there were any.
 
 Basically, instead of setting up Syncthing on a phone, you make one token on the server and type it into the app once.
 

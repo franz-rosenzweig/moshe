@@ -33,6 +33,17 @@
   let dav = $state({ kind: cfg0 ? (cfg0.token ? 'moshe' : 'webdav') : 'off', url: cfg0 ? cfg0.site || cfg0.url : '', token: cfg0 ? cfg0.token || '' : '', user: cfg0 ? cfg0.user || '' : '', password: cfg0 ? cfg0.password || '' : '' });
   let syncInfo = $state({ ...syncState });
   syncState.listeners.add((st) => { syncInfo = { ...st }; });
+
+  function syncStatus(s) {
+    if (s.running) return 'Syncing…';
+    if (s.error) return `Couldn't sync: ${s.error}`;
+    if (!s.last) return s.config ? 'Waiting' : 'Not syncing';
+    let t = `Last synced ${new Date(s.last.at).toLocaleTimeString()}: ${s.last.sent.length} sent, ${s.last.taken.length} taken, ${s.last.merged.length} merged`;
+    const p = s.pictures;
+    if (p && p.error) t += `; pictures couldn't sync: ${p.error}`;
+    else if (p && (p.sent.length || p.taken.length)) t += `; pictures: ${p.sent.length} sent, ${p.taken.length} taken`;
+    return t;
+  }
   function saveDav() {
     if (dav.kind === 'off') { saveConfig(null); startSync(store, theStorage(), null); toast('Not syncing'); return; }
     const site = dav.url.trim().replace(/\/+$/u, '');
@@ -334,7 +345,7 @@
               <span class="row"><button class="btn primary" onclick={saveDav}>{dav.kind === 'off' ? 'Stop Syncing' : 'Save and Sync'}</button>
                 {#if syncInfo.now}<button class="btn" onclick={() => syncInfo.now && syncInfo.now()}>Sync Now</button>{/if}</span>
               <span class="lbl">Status:</span>
-              <span class="dim">{syncInfo.running ? 'Syncing…' : syncInfo.error ? `Couldn't sync: ${syncInfo.error}` : syncInfo.last ? `Last synced ${new Date(syncInfo.last.at).toLocaleTimeString()}: ${syncInfo.last.sent.length} sent, ${syncInfo.last.taken.length} taken, ${syncInfo.last.merged.length} merged` : syncInfo.config ? 'Waiting' : 'Not syncing'}</span>
+              <span class="dim">{syncStatus(syncInfo)}</span>
             </div>
           {/if}
 

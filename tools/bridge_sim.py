@@ -132,16 +132,30 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def http_request(a: dict) -> dict:
-    """One request, as a shell makes it: no cookies, no redirects, 30 s."""
-    body = a.get("body")
-    req = urllib.request.Request(a["url"], data=None if body is None else body.encode(), method=a.get("method", "GET"),
-                                 headers=a.get("headers") or {})
+    """One request, as a shell makes it: no cookies, no redirects, 30 s unless
+    `timeout` asks for more (at most 600). Bytes as base64 both ways:
+    `bodyBase64`, and `base64` for the answer's body."""
+    import base64
+    if a.get("bodyBase64") is not None:
+        data = base64.b64decode(a["bodyBase64"])
+    else:
+        data = None if a.get("body") is None else a["body"].encode()
+    req = urllib.request.Request(a["url"], data=data, method=a.get("method", "GET"), headers=a.get("headers") or {})
     opener = urllib.request.build_opener(NoRedirect)
+
+    def reply(status, headers, raw):
+        out = {"status": status, "headers": dict(headers.items())}
+        if a.get("base64"):
+            out["bodyBase64"] = base64.b64encode(raw).decode("ascii")
+        else:
+            out["body"] = raw.decode("utf-8", "replace")
+        return out
+
     try:
-        with opener.open(req, timeout=30) as r:
-            return {"status": r.status, "headers": dict(r.headers.items()), "body": r.read().decode("utf-8", "replace")}
+        with opener.open(req, timeout=min(max(float(a.get("timeout") or 30), 1), 600)) as r:
+            return reply(r.status, r.headers, r.read())
     except urllib.error.HTTPError as e:
-        return {"status": e.code, "headers": dict(e.headers.items()), "body": e.read().decode("utf-8", "replace")}
+        return reply(e.code, e.headers, e.read())
     except (urllib.error.URLError, OSError) as e:
         raise BridgeError("EIO", f"could not reach {a.get('url')}: {e}")
 

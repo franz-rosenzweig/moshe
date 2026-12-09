@@ -119,7 +119,7 @@ read of the same file must read the new text.
 | `info` | — | `{name, detail, canPick, canUseServer, pollSeconds, http, changes}` | `name`: the folder's name; `detail`: where it is. `pollSeconds`: how often to rescan while in front (`0` if the shell reports changes itself, as the Mac does; about 15 on Android). |
 | `pick` | — | `{changed}` | Offer the folder picker; reload the page if one was chosen. |
 | `useServer` | — | `null` | Switch to server mode (the server's page). |
-| `http` | `url`, `method`, `headers`, `body` | `{status, headers, body}` | Optional: one HTTP request made by the shell, for the built-in WebDAV sync to a server that answers no page from another origin (Nextcloud). No redirects, no cookies, 30 s timeout, `https:` or a tailnet `http:` only. Runs beside the serial queue. |
+| `http` | `url`, `method`, `headers`, `body` or `bodyBase64`, `base64`, `timeout` | `{status, headers, body}`, or `{status, headers, bodyBase64}` when `base64` | Optional: one HTTP request made by the shell, for the built-in WebDAV sync to a server that answers no page from another origin (Nextcloud). No redirects, no cookies, `https:` or a tailnet `http:` only. 30 s, unless `timeout` asks for more (seconds, at most 600: a photo on a slow line; never 30 s without a byte). **Pictures go as bytes, never as text**: `bodyBase64` is the request's body as base64, and `base64: true` asks for the answer's body the same way. Runs beside the serial queue. |
 | `changed` | `paths` | `null` | Optional, page → shell, if `info` says `changes: true`: the library changed. |
 
 ### Paths and text

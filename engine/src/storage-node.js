@@ -3,7 +3,7 @@
 // reader never sees half a file.
 import { constants as fsConstants, promises as fs } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
-import { IGNORED_DIRS, StorageError, checkPath } from './storage.js';
+import { IGNORED_DIRS, StorageError, bytesOf, checkPath } from './storage.js';
 
 const missing = (e) => e && (e.code === 'ENOENT' || e.code === 'ENOTDIR');
 
@@ -76,6 +76,32 @@ export class NodeStorage {
     await fs.rename(tmp, abs);
     const st = await fs.stat(abs);
     return { mtime: Number(st.mtimeMs) };
+  }
+
+  /** A file as bytes (a picture), atomically, like write. */
+  writeRaw(path, blob) {
+    return this._serial(async () => {
+      const abs = this._abs(path);
+      const bytes = await bytesOf(blob);
+      await fs.mkdir(dirname(abs), { recursive: true });
+      const tmp = abs + '.moshe-tmp';
+      await fs.writeFile(tmp, bytes);
+      await fs.rename(tmp, abs);
+      return { mtime: Number((await fs.stat(abs)).mtimeMs) };
+    });
+  }
+
+  readBytes(path, max = Infinity) {
+    return this._serial(async () => {
+      const abs = this._abs(path);
+      try {
+        if ((await fs.stat(abs)).size > max) throw new StorageError('EFBIG', `${path}: larger than ${max} bytes`);
+        return new Uint8Array(await fs.readFile(abs));
+      } catch (e) {
+        if (missing(e)) return null;
+        throw e;
+      }
+    });
   }
 
   remove(path) { return this._serial(() => this._remove(path)); }

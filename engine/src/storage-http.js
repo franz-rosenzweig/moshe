@@ -2,7 +2,7 @@
 // (server/src/files.js is the other half). The page runs the engine itself;
 // this carries each storage call to the server. The listing includes each
 // file's modification time, so the store rescans only what changed.
-import { StorageError } from './storage.js';
+import { StorageError, fetchBytes } from './storage.js';
 
 export class HttpStorage {
   /** @param {string} base  the site, '' for this page's own */
@@ -48,6 +48,9 @@ export class HttpStorage {
 
   /** A file's address for an <img>: media beside the sheets. */
   rawUrl(path) { return `${this.base}/api/fs/raw?path=${encodeURIComponent(path)}`; }
+
+  /** A file as it is (a picture), from the same address: null if it is not there. */
+  readBytes(path, max = Infinity) { return fetchBytes(this.rawUrl(path), max, this.fetch); }
 
   async writeRaw(path, blob) {
     const res = await this.fetch(`${this.base}/api/fs/raw?path=${encodeURIComponent(path)}`, { method: 'PUT', body: blob, credentials: 'same-origin' });
