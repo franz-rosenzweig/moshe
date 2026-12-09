@@ -2,16 +2,50 @@
 """The test build's page, over DevTools (check.sh forwards it): the bridge's
 conformance checks, and what the shell adds — the user agent, mosheShell before
 the page's scripts, /_library/ serving pictures and refusing paths out, the
-Back chain, and info. With `voice`: writing by voice and reading aloud instead."""
+http op carrying a picture's bytes (to an echo on the Mac), the Back chain, and
+info. With `voice`: writing by voice and reading aloud instead."""
 import asyncio
 import json
+import subprocess
 import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import urllib.request
 
 import websockets
 
 failures = 0
+
+
+def echo():
+    """An echo on this Mac for the http op: it answers with the body it was sent, /slow?s=N after N seconds."""
+    class Echo(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def answer(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            body = self.rfile.read(n) if n else b""
+            if self.path.startswith("/slow"):
+                time.sleep(float(self.path.split("=")[1]))
+            try:
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except OSError:
+                pass                     # /slow's asker gave up long ago
+
+        do_PUT = do_POST = do_GET = answer
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Echo)
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server.server_address[1]
 
 
 def check(ok, what, detail=""):
@@ -85,6 +119,36 @@ async def main(devtools, kind):
         check(pics["hebrewStatus"] == 200, "a picture with a Hebrew name is served too")
         check(pics["outside"] == 403, "a path out of the library is refused", str(pics["outside"]))
         check(pics["missing"] == 404, "a missing picture is a 404")
+
+        # The http op carrying a picture (docs/BRIDGE.md), through the page's own httpFetch as its
+        # sync sends one: bytes both ways as base64, text as text, and the page's timeout. The echo
+        # runs here on the Mac, and adb reverse brings it to the phone's own 127.0.0.1.
+        port = echo()
+        subprocess.run(["adb", "reverse", f"tcp:{port}", f"tcp:{port}"], check=True, capture_output=True)
+        try:
+            http = await js("""(async () => {
+                const st = window.__mosheStore.storage, out = {};
+                if (!st.httpFetch) return { none: true };
+                const f = st.httpFetch(), at = 'http://127.0.0.1:%d';
+                const pic = new Uint8Array(3000000);
+                for (let i = 0; i < pic.length; i++) pic[i] = (i * 7 + (i >> 8)) & 255;
+                try {
+                    const r = await f(at + '/Notes/_media/p.jpg', { method: 'PUT', body: pic, binary: true, timeout: 300 });
+                    const got = new Uint8Array(await r.arrayBuffer());
+                    out.status = r.status; out.same = got.length === pic.length && got.every((b, i) => b === pic[i]);
+                } catch (e) { out.picture = (e.code || '') + ' ' + e.message; }
+                try { out.text = await (await f(at + '/Notes/a.md', { method: 'PUT', body: '# שלום\\n' })).text(); }
+                catch (e) { out.text = (e.code || '') + ' ' + e.message; }
+                const t0 = Date.now();
+                try { await f(at + '/slow?s=5', { method: 'PUT', body: 'x', timeout: 1 }); out.slow = 'answered'; }
+                catch (e) { out.slow = e.code || e.message; }
+                out.slowMs = Date.now() - t0;
+                return out; })()""" % port, timeout=120)
+        finally:
+            subprocess.run(["adb", "reverse", "--remove", f"tcp:{port}"], capture_output=True)
+        check(http.get("status") == 200 and http.get("same") is True, "http: a 3 MB picture goes as its bytes and comes back whole", json.dumps(http, ensure_ascii=False))
+        check(http.get("text") == "# שלום\n", "http: text still goes and comes back as text")
+        check(http.get("slow") == "EIO" and http.get("slowMs", 1e9) < 3000, "http: the page's timeout is the request's", f"{http.get('slow')} after {http.get('slowMs')} ms")
 
         # Back: the page goes back a pane at a time (on a phone's layout)
         if await js("matchMedia('(max-width: 760px)').matches"):
