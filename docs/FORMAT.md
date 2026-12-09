@@ -39,7 +39,10 @@ in that folder. Delete the app and the writing is all still there.
   Extras groups; `Extras/Templates/` is always there.
 - A folder or file whose name begins with `.` or `_`, and anything that is not
   `.md`, is not shown as a group or sheet. Images live beside the sheets that
-  use them, in a folder called `_media/`.
+  use them, in a folder called `_media/`; a project's (or `Notes/`) own
+  `_media/` holds pictures no sheet shows yet. Moving a sheet moves (or, when
+  another sheet shows one, copies) the pictures beside it and changes its
+  links (engine/src/media.js).
 - Anything else in the library folder (a stray file at the top, say) is left
   alone.
 
@@ -98,7 +101,7 @@ with Smart Tags on it turns a few short tags into the file's own as you type.
 | annotation: some text and a note on it | `{==annotated text==}{>>the note<<}` | CriticMarkup highlight and comment |
 | footnote (`(fn)`) | `^[the footnote]` | an inline footnote (Obsidian, Pandoc) |
 | link | `[link](https://…)` | |
-| image (`(img)`) | `![caption](_media/name.png)` | |
+| image (`(img)`) | `![caption](_media/name.png)` | Obsidian's `![[name.png]]`, `![[name.png\|caption]]` and `![[name.png\|300]]` (a size) are read too, the file found by its name, nearest the sheet first |
 | code | `` `code` `` | |
 | code block | a fenced code block (` ``` `) | |
 | lists, quote, divider | `-` / `1.`, `>`, `----` | |

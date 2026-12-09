@@ -15,7 +15,7 @@ On a phone Moshe shows one pane at a time. The first is the **Library**, with th
 
 The editor's bar has the export, search and dashboard buttons, and the translation button when the sheet has a translation. The dashboard slides up from the bottom, and the handle at its top closes it.
 
-When the on-screen keyboard is up, on a phone or a tablet, a bar of markup sits on top of it: a heading, **Strong**, **Emphasis**, **Mark**, **Comment**, **Link**, **Footnote**, a list, a numbered list, a quote and **Sketch**, with **Undo** and **Redo**, and a button to put the keyboard away. It scrolls sideways on a phone when there's more than fits, and on a tablet the buttons sit in the middle. With a keyboard case there's no on-screen keyboard, so there's no bar either, and the keys do it all.
+When the on-screen keyboard is up, on a phone or a tablet, a bar of markup sits on top of it: a heading, **Strong**, **Emphasis**, **Mark**, **Comment**, **Link**, **Footnote**, a list, a numbered list, a quote, **Picture** and **Sketch**, with **Undo** and **Redo**, and a button to put the keyboard away. It scrolls sideways on a phone when there's more than fits, and on a tablet the buttons sit in the middle. With a keyboard case there's no on-screen keyboard, so there's no bar either, and the keys do it all.
 
 **Settings** on the phone is a list of its panes, **General**, **Sidebar**, **Markup**, **Backup**, **Sync** and **Styles**, each opening over the list with a way back.
 
@@ -40,7 +40,7 @@ Share text from any app, a browser, a messaging app, an email, and choose Moshe:
 ## A few things to know
 
 - Hebrew paragraphs run right to left on the phone as on the Mac, and translation mode works, in two narrow columns; **Arrange Top/Bottom** in the second editor's **…** menu puts one above the other instead.
-- Pictures in a sheet show from the library folder, like on the Mac.
+- Pictures in a sheet show from the library folder, like on the Mac. **Picture** in the bar over the keyboard opens the phone's gallery, and the photo is saved beside the sheet. A project's **Media** list works the same as on the Mac: tap a picture to see it whole, and **Insert** to put it in the sheet you're writing.
 - The app is its own app, `xyz.tiresia.moshe`, so it doesn't touch anything else on the phone, and a test build installs beside it as "Moshe dev".
 
 <sub>Next: [WebDAV sync](webdav.md) →</sub>

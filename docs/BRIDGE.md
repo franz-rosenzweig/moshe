@@ -111,7 +111,7 @@ read of the same file must read the new text.
 | `read` | `path` | `{text, mtime}` or `null` | `null`: no such file, not an error. |
 | `readMany` | `paths` | `[{text, mtime} or null, …]` | One answer per path, in order: a whole scan in one round trip. |
 | `write` | `path`, `text` | `{mtime}` | Creates parent directories. **Atomic**: write a temporary file beside it (`*.moshe-tmp`), rename it over. |
-| `writeBytes` | `path`, `base64` | `{mtime}` | Bytes, for an image pasted or dropped into a sheet (saved in `_media/` beside it). Atomic, like `write`. |
+| `writeBytes` | `path`, `base64` | `{mtime}` | Bytes, for an image pasted or dropped into a sheet (saved in `_media/` beside it). Atomic, like `write`. A picture copied (its sheet moved while another still shows it, a project duplicated) is read by the page from `/_library/` and written back with this: there is no copy op. |
 | `remove` | `path` | `null` | A file; quiet if absent. |
 | `move` | `from`, `to` | `null` | A file or a directory with everything in it; creates `to`'s parents. **`EEXIST` if a file or non-empty directory is at `to`**; a directory may replace an empty one (rename(2)). `ENOENT` if `from` is absent. Groups are moved and renamed this way, so it must be fast for a folder. |
 | `mkdir` | `path` | `null` | And its parents; quiet if present. |

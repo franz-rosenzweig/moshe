@@ -54,7 +54,13 @@ A sheet can also carry notes of its own, outside the text: press the **+** besid
 
 Typing `[[` offers every sheet in the library by title, and after a `#`, the headings of the one you picked, which is how Obsidian writes a link too. **⌘-click** a link to another sheet to open it there. A web link opens in the browser with **⌘-click**, and a double-click shows its address to change. The dashboard lists the sheets that link to the one you're in under **Incoming Links**.
 
-Paste or drop a picture into a sheet and Moshe saves it in a `_media` folder beside the sheet and writes the image tag for you. **Settings › General › Image Previews** shows it in the text, a few lines tall, or in **Full Color**.
+Paste or drop a picture into a sheet, or right-click the text and choose **Insert Picture…** (on a phone, the picture button in the bar over the keyboard, which opens the gallery), and Moshe saves it in a `_media` folder beside the sheet and writes `![](_media/name.jpg)` on a line of its own. A photo from the phone keeps its own name; a pasted screenshot is called "Image" with the date and time. An iPhone's HEIC photo is made a JPEG on the way in, where the device can read it, so every device can show it.
+
+The picture shows under its line at the width of the text, in colour, with its caption (what's between the brackets) under it. **Settings › General › Image Previews** can make it **Small** instead, a few lines tall and grey unless you tick **Full Color**. Double-click a picture to see it whole, with the sheets that show it.
+
+A picture written the Obsidian way, `![[name.jpg]]`, shows too, found the way Obsidian finds it: beside the sheet first, then anywhere in the library by its name, the nearest first. `![[name.jpg|a caption]]` gives it a caption, and `![[name.jpg|300]]` (a size, to Obsidian) doesn't.
+
+Every project has a **Media** list for its pictures, described in [The library](library.md#media).
 
 ## Glue, split and merge
 

@@ -41,6 +41,17 @@ The middle pane lists the sheets of whatever is selected, with the title and a f
 
 **Settings › Sidebar** chooses what the library shows. **Global Filters** adds a section at the top with **All**, **Last 7 Days**, **Favorites** and the **Trash**, across the whole library, and **Advanced…** has **Always Show Trash**, **Include Projects in Global Filters**, **Show Inbox Counter** and **Show Project Archive**.
 
+## Media
+
+Every project has **Media** in the library, after its groups, and the Notes section has one too once it has a picture. It lists every picture in the project, under the group it's beside, with the sheet that shows it, or **Not used**. The count beside it is how many there are.
+
+- **Click** a picture to see it whole. The arrow keys (or a swipe on a phone) go to the next one, and the sheets that show it are along the bottom, a click away. **Insert** puts it in the sheet that's open, at the cursor.
+- **+** at the top, or pictures dropped on the list or on **Media**, adds pictures to the project before you know where they go. They're kept in the project's own `_media` folder until you insert one in a sheet, and then it moves beside that sheet.
+- **Drag** a picture into the text to put it there.
+- Right-click a picture for **Insert in** the open sheet, **Show in** each sheet that shows it, **Rename…** and **Delete…**. Renaming a picture changes every sheet that shows it, in either way of writing it.
+
+Moshe keeps a picture beside the sheets that show it. When you move a sheet to another group, its pictures go with it, and a picture another sheet still shows is copied instead, so neither loses it. **Duplicate Project** copies the pictures too.
+
 ## Finding a sheet
 
 **Open Quickly** (**⌘O**) finds a sheet, a group or a project by its name or by what's written in it, and goes there. **⌘[** and **⌘]** go back and forward through the sheets you've opened, and **⌥⌘↑** and **⌥⌘↓** go to the sheet above or below in the list.

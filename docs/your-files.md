@@ -37,7 +37,7 @@ Writing/
 - **Notes** is the Notes section. A sheet directly in it is in the Inbox, and every folder in it is a group.
 - **Projects** holds one folder per project. Inside a project, each folder is a group, and **Extras** holds the Extras, with a **Templates** folder that's always there. A sheet directly in the project's folder is in its **Pending**.
 - A folder inside a group is a group inside a group, as deep as you like.
-- A sheet is a `.md` file. Pictures live beside the sheets that use them, in a folder called `_media`.
+- A sheet is a `.md` file. Pictures live beside the sheets that use them, in a folder called `_media`, and a project's own `_media` holds the pictures added to its **Media** list that no sheet shows yet.
 
 Anything whose name starts with a dot or an underscore, and any file that isn't `.md`, isn't shown as a group or a sheet, and Moshe leaves it alone. So you can keep a PDF of the original next to a translation, and it won't get in the way.
 

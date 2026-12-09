@@ -3,7 +3,8 @@
 export const ui = $state({
   menu: null,        // {x, y, items: [{label, key, icon, action, disabled, checked, sep, label-only}]}
   dialog: null,      // {kind, ...props}
-  drag: null,        // {kind: 'sheets'|'group', paths, over, where}
+  drag: null,        // {kind: 'sheets'|'group'|'media', paths, over, where}
+  photo: null,       // the picture shown whole (PhotoViewer): {path, list: paths to step through}
 });
 
 /** A context menu at the pointer (or under an element). */

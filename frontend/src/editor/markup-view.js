@@ -42,18 +42,35 @@ class Mark extends WidgetType {
   ignoreEvent() { return false; }
 }
 
+/** A picture's file name, from its address (/_library/…/x.jpg or /api/fs/raw?path=…%2Fx.jpg). */
+function fileOf(src) {
+  try { return decodeURIComponent(src.replace(/[?&](?:v|try)=\d+/gu, '').split(/[/=]/u).pop()).split('/').pop(); } catch { return ''; }
+}
+
+// a picture under its line: large (the text's width, in colour, its caption under it), or
+// small (a few lines tall, grey unless Full Color, its caption over it)
 class ImageWidget extends WidgetType {
-  constructor(src, alt, lines, color) { super(); this.src = src; this.alt = alt; this.lines = lines; this.color = color; }
-  eq(o) { return o.src === this.src && o.alt === this.alt && o.lines === this.lines && o.color === this.color; }
+  constructor(src, alt, lines, color, large = false) { super(); this.src = src; this.alt = alt; this.lines = lines; this.color = color; this.large = large; }
+  eq(o) { return o.src === this.src && o.alt === this.alt && o.lines === this.lines && o.color === this.color && o.large === this.large; }
   toDOM() {
     const box = document.createElement('div');
-    box.className = 'cm-imgbox';
+    box.className = this.large ? 'cm-imgbox large' : 'cm-imgbox';
     const img = document.createElement('img');
     img.src = this.src;
     img.alt = this.alt;
-    img.style.maxHeight = `calc(${this.lines} * var(--ed-lh))`;
-    if (!this.color) img.style.filter = 'grayscale(1)';
-    img.onerror = () => { box.classList.add('broken'); box.textContent = this.alt || 'image'; };
+    img.decoding = 'async';
+    if (!this.large) {
+      img.style.maxHeight = `calc(${this.lines} * var(--ed-lh))`;
+      if (!this.color) img.style.filter = 'grayscale(1)';
+    }
+    // a picture still being written (just added, or moved with its sheet) is asked for again
+    // a few times before it shows as missing
+    let tries = 0;
+    img.onerror = () => {
+      if (++tries <= 3) { setTimeout(() => { img.src = `${this.src}${this.src.includes('?') ? '&' : '?'}try=${tries}`; }, 300 * tries * tries); return; }
+      box.classList.add('broken');
+      box.textContent = this.alt || fileOf(this.src) || 'image';
+    };
     box.appendChild(img);
     if (this.alt) { const c = document.createElement('span'); c.className = 'cm-imgcap'; c.textContent = this.alt; box.appendChild(c); }
     return box;
@@ -69,7 +86,7 @@ const autoDir = Decoration.line({ attributes: { dir: 'auto' } });
 
 /**
  * @param {object} cfg  {font: string (CSS font of the body text), imageUrl: (path) => string,
- *                        imagePreviews, imageLines, imageColor, firstLineIndent}
+ *                        imagePreviews, imageLines, imageColor, imageLarge, firstLineIndent}
  */
 export function markup(cfg) {
   const inside = (sel, from, to) => sel.ranges.some((r) => r.from <= to && r.to >= from);
@@ -215,17 +232,21 @@ export function markup(cfg) {
 
   // an image on a line of its own: its preview below it. A block widget, so a
   // state field's (CodeMirror takes no block decorations from a plugin)
-  const IMAGE_LINE = /^\s*!\[([^\]\n]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)\s*$/u;
+  const IMAGE_LINE = /^\s*!\[([^\]\n]*)\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+)>?(?:\s+"[^"]*")?\s*\)\s*$/u;
+  // Obsidian's ![[name.jpg]], ![[name.jpg|caption]], ![[name.jpg|300]]
+  const EMBED_LINE = /^\s*!\[\[([^\]|\n]+?\.(?:png|jpe?g|gif|webp|svg|heic|heif|avif|bmp|tiff?))(?:\|([^\]\n]*))?\]\]\s*$/iu;
   const buildImages = (state) => {
     if (!cfg.imagePreviews()) return Decoration.none;
     const out = [];
     for (let n = 1; n <= state.doc.lines; n++) {
       const line = state.doc.line(n);
       if (line.length > 2000 || !line.text.includes('![')) continue;
-      const m = IMAGE_LINE.exec(line.text);
-      if (!m) continue;
-      const src = cfg.imageUrl(m[2]);
-      if (src) out.push(Decoration.widget({ widget: new ImageWidget(src, m[1], cfg.imageLines(), cfg.imageColor()), side: 1, block: true }).range(line.to));
+      const m = IMAGE_LINE.exec(line.text), e = !m && EMBED_LINE.exec(line.text);
+      if (!m && !e) continue;
+      const src = m ? cfg.imageUrl(m[2]) : cfg.imageUrl(e[1].trim(), true);
+      const alt = m ? m[1] : e[2] && !/^\s*\d+(?:\s*x\s*\d+)?\s*$/u.test(e[2]) ? e[2] : '';
+      const large = cfg.imageLarge ? cfg.imageLarge() : false;
+      if (src) out.push(Decoration.widget({ widget: new ImageWidget(src, alt, cfg.imageLines(), cfg.imageColor(), large), side: 1, block: true }).range(line.to));
     }
     return Decoration.set(out);
   };

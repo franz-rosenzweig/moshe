@@ -1,7 +1,7 @@
 // A folder on disk, for Node: the server, and tests. Writes go to a temporary
 // name beside the file and are renamed over it, as the Python store does, so a
 // reader never sees half a file.
-import { promises as fs } from 'node:fs';
+import { constants as fsConstants, promises as fs } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { IGNORED_DIRS, StorageError, checkPath } from './storage.js';
 
@@ -99,6 +99,18 @@ export class NodeStorage {
     }
     await fs.mkdir(dirname(dst), { recursive: true });
     await fs.rename(src, dst);
+  }
+
+  copy(from, to) { return this._serial(() => this._copy(from, to)); }
+
+  async _copy(from, to) {
+    const src = this._abs(from), dst = this._abs(to);
+    if (!(await this._exists(src))) throw new StorageError('ENOENT', `not there: ${from}`);
+    await fs.mkdir(dirname(dst), { recursive: true });
+    try { await fs.copyFile(src, dst, fsConstants.COPYFILE_EXCL); } catch (e) {
+      if (e.code === 'EEXIST') throw new StorageError('EEXIST', `already there: ${to}`);
+      throw e;
+    }
   }
 
   mkdir(path) { return this._serial(() => this._mkdir(path)); }
