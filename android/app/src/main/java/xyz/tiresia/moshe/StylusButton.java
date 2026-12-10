@@ -8,8 +8,9 @@ import android.webkit.WebView;
  * (BUTTON_STYLUS_PRIMARY on the pen's events), but the WebView doesn't pass
  * that on to the page, so the handwriting page never heard it. So here:
  *
- *  - pressed and let go (a click) with the pen just over the glass, it opens
- *    the page's round pen menu (window.mosheStylusButton, at the pen's place);
+ *  - pressed and let go quickly (a click) with the pen just over the glass, it
+ *    opens the page's round pen menu (window.mosheStylusButton, at the pen's
+ *    place); held longer, or brought over the glass already held, it doesn't;
  *  - held while the pen writes, the stroke goes to the page as the eraser
  *    end's (pointerType "pen", buttons 32), which the page erases with.
  *
@@ -19,6 +20,7 @@ import android.webkit.WebView;
  */
 final class StylusButton {
     private static final int BUTTONS = MotionEvent.BUTTON_STYLUS_PRIMARY | MotionEvent.BUTTON_STYLUS_SECONDARY;
+    private static final long CLICK_MS = 700;       // let go sooner: a click; later: a hold, to erase with
     private final WebView web;
     private boolean held;               // the button down, over the glass
     private boolean touched;            // and the pen came down while it was: a stroke to erase, not a menu
@@ -38,18 +40,20 @@ final class StylusButton {
     boolean hover(MotionEvent ev) {
         if (!pen(ev)) return false;
         boolean down = (ev.getButtonState() & BUTTONS) != 0;
+        int a = ev.getActionMasked();
+        // the pen leaving the glass's range, or coming down on it: that says nothing of the button
+        if (a == MotionEvent.ACTION_HOVER_EXIT) return down || held;
         if (down && !held) {
             held = true;
-            touched = false;
+            touched = a == MotionEvent.ACTION_HOVER_ENTER;      // brought over the glass already held: no click
             atX = ev.getX();
             atY = ev.getY();
             atTime = ev.getEventTime();
         } else if (!down && held) {
             held = false;
-            if (!touched && ev.getEventTime() - atTime < 1500) menu(atX, atY);
+            if (!touched && ev.getEventTime() - atTime < CLICK_MS) menu(atX, atY);
             return true;
         }
-        int a = ev.getActionMasked();
         return down || a == MotionEvent.ACTION_BUTTON_PRESS || a == MotionEvent.ACTION_BUTTON_RELEASE;
     }
 

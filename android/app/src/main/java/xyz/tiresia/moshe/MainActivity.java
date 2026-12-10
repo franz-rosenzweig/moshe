@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
     private Voice voice;
     private Library library;
     private StylusButton stylus;
+    private PenEdges edges;
     private boolean serverMode;
     private Uri server;
 
@@ -121,6 +122,7 @@ public class MainActivity extends Activity {
             web.addJavascriptInterface(voice, "MosheVoiceNative");
         }
         stylus = new StylusButton(web);
+        edges = new PenEdges(web);
         web.addJavascriptInterface(new InkReader(web), "MosheInk");       // Hebrew handwriting read as text (InkReader)
         setContentView(web);
         edgeToEdge();
@@ -202,16 +204,19 @@ public class MainActivity extends Activity {
         return all == null || all.trim().isEmpty() ? null : all;
     }
 
-    // ---- the S Pen's button (StylusButton): the WebView doesn't pass it on
+    // ---- the S Pen's button (StylusButton): the WebView doesn't pass it on;
+    //      and the back gesture kept off the edge where the pen is (PenEdges)
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent ev) {
+        if (edges != null) edges.pen(ev);
         if (stylus != null && stylus.hover(ev)) return true;
         return super.dispatchGenericMotionEvent(ev);
     }
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (edges != null) edges.pen(ev);
         MotionEvent e = stylus != null ? stylus.touch(ev) : ev;
         try {
             return super.dispatchTouchEvent(e);

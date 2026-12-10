@@ -170,6 +170,7 @@ optional, and the page has a browser fallback for all of them.
 | `mosheShell.saveFile(fileName, base64, mime)` → Promise | Save an export (DOCX, ePub, Markdown…) with a save panel / create-document intent. | `<a download>` |
 | `mosheShell.share(fileName, base64, mime)` → Promise | The system share sheet, for "Send as Mail", AirDrop… | — |
 | `mosheShell.openExternal(url)` | Open a link in the default browser (links in the text, ⌘-click). | `window.open` |
+| `mosheShell.fullScreen(on)` → Promise | Focus mode's full screen: the Mac's window into full screen or out (only if it isn't already); Android's status and navigation bars hidden, a swipe from the edge showing them for a moment, or shown again. | the page's own `requestFullscreen` (only with no shell) |
 
 Report them in the user agent or by defining the object before the page
 loads (`WKUserScript` at document start; `addJavascriptInterface` + a small

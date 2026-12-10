@@ -28,6 +28,7 @@
   let { inkPath, svgPath, sheet = null, typing = false, ontype = null } = $props();
 
   const PALM_MS = 600;
+  const CLICK_MS = 700;                           // the pen's button let go sooner: a click, for the menu; later, a hold
   const ZOOM = [0.5, 4];
   let items = $state.raw([]);
   let past = $state.raw([]), future = $state.raw([]);
@@ -182,11 +183,13 @@
   function move(e) {
     if (e.pointerType === 'pen') {
       penAt = performance.now();                                         // over the glass counts: the hand comes down next
-      const button = !!(e.buttons & (2 | 32));
-      if (!(e.buttons & 1)) {
-        // the button clicked over the glass (pressed and let go, the pen not down between): the round menu
+      // on the glass: the tip (1), or the eraser end (32), which is also how Android's shell
+      // tells a stroke made with the button held (StylusButton.java)
+      const button = !!(e.buttons & 2), onGlass = !!(e.buttons & (1 | 32));
+      if (!onGlass) {
+        // the button clicked over the glass (pressed and let go quickly, the pen not down between): the round menu
         if (button && !penButton) buttonAt = { x: e.clientX, y: e.clientY, t: penAt };
-        else if (!button && penButton && buttonAt && !live && !radial && penAt - buttonAt.t < 1500) openRadial(buttonAt.x, buttonAt.y);
+        else if (!button && penButton && buttonAt && !live && !radial && penAt - buttonAt.t < CLICK_MS) openRadial(buttonAt.x, buttonAt.y);
         if (!live) showRing(e);
       } else { penDownAt = penAt; buttonAt = null; }                    // held while writing: it erases, no menu
       penButton = button;
