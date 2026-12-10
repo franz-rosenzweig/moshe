@@ -97,6 +97,7 @@ not read it itself from a menu).
 | Hide Library / Show Library | | `showSheets` / `showLibrary` | `library` |
 | Dashboard ▸ (its views) | | `dashboardView`, arg view id | `dashboard`, `dashboardView`, `dashboardViews` |
 | Second Editor | ⌥⌘3 | `secondEditor` | `secondEditor` |
+| Show Outline / Hide Outline | | `outline` | `outline` |
 | Hide Counter / Show Counter | | `toggleCounter` | `counter` |
 | Show Paragraph Numbers | | `toggleParagraphNumbers` | `paragraphNumbers` |
 | Sheet List ▸ (sort orders, Show Dates) | | `sheetSort`, arg; `toggleSheetDates` | `sheetSort`, `sheetSorts`, `sheetDates` |
@@ -163,7 +164,7 @@ Called by the shell when a menu opens; plain data, cheap to make:
   focus: 'library' | 'list' | 'editor',
   library: true,               // the library pane is shown
   dashboard: false, dashboardView: 'overview', dashboardViews: [{ id, name }],
-  secondEditor: false, translation: false, revision: false, interfaceHidden: false,
+  secondEditor: false, outline: false, translation: false, revision: false, interfaceHidden: false,
   voice: false, listening: false,                       // writing by voice: on, and listening now
   favorite: false, material: false, glued: false,       // the picked sheet(s)
   counter: true, paragraphNumbers: false, lineMarker: false, sheetDates: false,

@@ -13,7 +13,7 @@ import { addStats, emptyStats, formatGoal, metricOf, parseGoal, plainText, readM
 import { PROJECT_TEMPLATES } from './templates.js';
 import { imageRefs, isPicture, relativeHref, resolveImage, safeName } from './media.js';
 
-export const NOTES = 'Notes', PROJECTS = 'Projects', EXTRAS = 'Extras', TEMPLATES = 'Templates';
+export const NOTES = 'Notes', PROJECTS = 'Projects', EXTRAS = 'Extras', TEMPLATES = 'Templates', OUTLINE = 'Outline';
 export const SIDECAR = '.moshe.json';
 export const LIBRARY_META = '.moshe/library.json';
 export const TRASH = '.moshe/trash';
@@ -531,6 +531,35 @@ export class Store {
       favoritesCount: this.favorites(dir).length,
       pictureCount: this.pictureCount(dir),
     };
+  }
+
+  /** A project's outline, the plan beside the draft: the first sheet of the Outline group in its
+   *  Extras (new projects have one), or null. Being in the Extras, it isn't exported or counted. */
+  outlineOf(project) {
+    const g = this._outlineGroup(project);
+    return g ? this.sheetsIn(g)[0] || null : null;
+  }
+
+  _outlineGroup(project) {
+    const extras = joinPath(project, EXTRAS);
+    if (!this.tree.dirs.has(extras)) return null;
+    const name = this._children(extras).dirs.find((n) => n.toLowerCase() === OUTLINE.toLowerCase());
+    return name ? joinPath(extras, name) : null;
+  }
+
+  /** The outline, made if it isn't there yet: an Outline group first in the Extras, and a sheet in it. → its path */
+  makeOutline(project) {
+    const have = this.outlineOf(project);
+    if (have) return have;
+    const extras = joinPath(project, EXTRAS);
+    if (!this.tree.dirs.has(extras)) this._mkdir(extras);
+    let g = this._outlineGroup(project);
+    if (!g) {
+      g = this.createGroup(extras, OUTLINE);
+      const order = this._order(extras, 'groups', this._children(extras).dirs.filter((n) => !hiddenName(n) && n !== TEMPLATES));
+      this.sset(extras, { groups: [baseName(g), ...order.filter((n) => n !== baseName(g))] });
+    }
+    return this.createSheet(g, { text: `# ${OUTLINE}\n` });
   }
 
   /** Every sheet of a project's main content (not its Extras): what it exports and counts. */

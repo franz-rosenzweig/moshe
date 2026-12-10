@@ -24,7 +24,7 @@
   import { voiceKeys, matches as isKey, label as keyLabel } from './voice/keys.js';
   import { app, prefs, store, start, back, forward, setPanes, persist, openSheet, openProject, closeProject, toast, select, revealSheet } from './lib/state.svelte.js';
   import { ui, menuUnder, openDialog, confirm } from './lib/ui.svelte.js';
-  import { newSheet, newHandwrittenSheet, newGroup, trashSheets, newProject, newFilter, targetGroup, goalFor, glue } from './lib/actions.js';
+  import { newSheet, newHandwrittenSheet, newGroup, trashSheets, newProject, newFilter, targetGroup, goalFor, glue, toggleOutline, outlineShown } from './lib/actions.js';
   import { THEMES, THEME_ORDER, customThemes } from './lib/themes.js';
   import { startTranslation, translationPair } from './lib/translation.js';
   import { undoDepth, redoDepth } from '@codemirror/commands';
@@ -92,6 +92,7 @@
     // View
     dashboardView: (id) => { app.dashboard = true; app.dashboardView = id || 'overview'; persist(); },
     secondEditor: () => { app.second = app.second ? null : app.sheet; persist(); },
+    outline: () => toggleOutline(),
     toggleCounter: () => { prefs.showCounter = !prefs.showCounter; persist(); },
     toggleParagraphNumbers: () => { prefs.paragraphNumbers = !prefs.paragraphNumbers; persist(); },
     sheetSort: (id) => { const g = store.sheetList(app.selection).group; if (g && id) store.setSort(g, id); },
@@ -224,7 +225,7 @@
       library: app.panes === 3,
       dashboard: !!app.dashboard, dashboardView: app.dashboardView || 'overview',
       dashboardViews: [['overview', 'Overview'], ['progress', 'Progress'], ['outline', 'Outline'], ['attachments', 'Attachments'], ['annotations', 'Annotations'], ...(prefs.voice.on ? [['voice', 'Voice'], ['words', 'Words']] : [])].map(([id, name]) => ({ id, name })),
-      secondEditor: !!app.second, translation: !!app.translation, revision: !!app.revision, interfaceHidden: !!app.interfaceHidden,
+      secondEditor: !!app.second, outline: outlineShown(), translation: !!app.translation, revision: !!app.revision, interfaceHidden: !!app.interfaceHidden,
       voice: !!prefs.voice.on, listening: isListening(),
       favorite: !!(one && one.favorite), material: !!(one && one.material), glued: !!(one && one.glued),
       counter: !!prefs.showCounter, paragraphNumbers: !!prefs.paragraphNumbers, lineMarker: !!app.typewriter.marker, sheetDates: !!prefs.sheetListDates,

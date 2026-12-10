@@ -197,6 +197,24 @@ export function glue(paths) {
   toast('Glued');
 }
 
+/** The project's outline (its Extras' Outline group) in the second editor, beside the draft; made if
+ *  the project has none yet. Again, and the second editor closes. */
+export function toggleOutline(project = app.project || (app.sheet && store.projectOf(app.sheet))) {
+  if (!project) return;
+  if (outlineShown(project)) app.second = null;
+  else {
+    const outline = store.makeOutline(project);
+    if (app.sheet && app.sheet !== outline) app.second = outline;
+    else openSheet(outline);                      // nothing open to write in yet: the outline is the sheet
+    if (app.phone === 'library' || app.phone === 'list') app.phone = 'editor';
+  }
+  persist();
+}
+/** Whether the project's outline is in the second editor. */
+export function outlineShown(project = app.project || (app.sheet && store.projectOf(app.sheet))) {
+  return !!(project && app.second && app.second === store.outlineOf(project));
+}
+
 export function projectMenu(node) {
   return [
     { label: 'Open Project', action: () => openProject(node.path) },

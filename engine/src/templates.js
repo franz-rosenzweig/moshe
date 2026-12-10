@@ -1,6 +1,7 @@
 // Project templates: what a new project starts with (the templates of
 // "Add Project…"). Each is groups and sheets, the main content first and the
-// Extras after; every project also gets Extras/Templates.
+// Extras after, an Outline first among them (store.outlineOf); every project
+// also gets Extras/Templates.
 
 const lorem = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.';
 
@@ -9,7 +10,7 @@ export const PROJECT_TEMPLATES = {
   empty: {
     name: 'Empty Project', icon: 'folder', description: 'Nothing but a first group.',
     groups: [{ name: 'Drafts', sheets: [] }],
-    extras: [{ name: 'Notes', sheets: [] }, { name: 'Research', sheets: [] }],
+    extras: [{ name: 'Outline', sheets: [] }, { name: 'Notes', sheets: [] }, { name: 'Research', sheets: [] }],
   },
   novel: {
     name: 'Novel', icon: 'book', description: 'Front and back matter, five chapters, and places for characters and plot.',
@@ -20,7 +21,7 @@ export const PROJECT_TEMPLATES = {
       { name: 'Epilogue', sheets: [`## Epilogue\n${lorem}\n`] },
       { name: 'Back Matter', sheets: ['## Acknowledgements\n', '## About the Author\n'] },
     ],
-    extras: ['Notes', 'Characters', 'Locations', 'Plot', 'Research', 'Other'].map((name) => ({ name, sheets: [] })),
+    extras: ['Outline', 'Notes', 'Characters', 'Locations', 'Plot', 'Research', 'Other'].map((name) => ({ name, sheets: [] })),
   },
   nonfiction: {
     name: 'Non-Fiction Book', icon: 'book-closed', description: 'Parts and chapters, with room for sources.',
@@ -35,19 +36,19 @@ export const PROJECT_TEMPLATES = {
   blog: {
     name: 'Blog', icon: 'newspaper', description: 'Ideas, drafts, and what went out.',
     groups: [{ name: 'Drafts', sheets: [] }, { name: 'Ready', sheets: [] }, { name: 'Published', sheets: [] }],
-    extras: [{ name: 'Ideas', sheets: [] }, { name: 'Notes', sheets: [] }],
+    extras: [{ name: 'Outline', sheets: [] }, { name: 'Ideas', sheets: [] }, { name: 'Notes', sheets: [] }],
   },
   paper: {
     name: 'Research Paper', icon: 'graduation', description: 'The sections of a paper, and a place for sources.',
     groups: [
       { name: 'Paper', sheets: ['# {title}\n', '## Abstract\n', '## Introduction\n', '## Method\n', '## Results\n', '## Discussion\n', '## References\n'] },
     ],
-    extras: [{ name: 'Sources', sheets: [] }, { name: 'Notes', sheets: [] }],
+    extras: [{ name: 'Outline', sheets: [] }, { name: 'Sources', sheets: [] }, { name: 'Notes', sheets: [] }],
   },
   translation: {
     name: 'Translation', icon: 'translate', description: 'The original and the translation, chapter by chapter, side by side.',
     groups: [{ name: 'Original', sheets: [] }, { name: 'Translation', sheets: [] }],
-    extras: [{ name: 'Glossary', sheets: ['# Glossary\n'] }, { name: 'Queries', sheets: [] }, { name: 'Notes', sheets: [] }],
+    extras: [{ name: 'Outline', sheets: [] }, { name: 'Glossary', sheets: ['# Glossary\n'] }, { name: 'Queries', sheets: [] }, { name: 'Notes', sheets: [] }],
   },
 };
 

@@ -17,7 +17,7 @@ To add things, use the button at the top of the library, which offers **New Grou
 
 ## Projects
 
-A "project" is a book, a blog, a paper or a translation: a world of its own. Click one under **Projects** and the library shows that project alone, with its title and goal at the top, its groups, and its "Extras" below them. The three small buttons under the title are **Statistics**, **Export** (the whole project, without its material sheets) and **More**, which has **Edit Project…**, **Add Goal…**, **New Filter…**, **Duplicate Project**, **Share Project…** (the whole project as a zip) and **Archive Project**. The arrow at the top left closes the project.
+A "project" is a book, a blog, a paper or a translation: a world of its own. Click one under **Projects** and the library shows that project alone, with its title and goal at the top, its groups, and its "Extras" below them. The small buttons under the title are **Statistics**, **Export** (the whole project, without its material sheets), **Show Outline** (see below) and **More**, which has **Edit Project…**, **Add Goal…**, **New Filter…**, **Duplicate Project**, **Share Project…** (the whole project as a zip) and **Archive Project**. The arrow at the top left closes the project.
 
 ![A new project from a template](images/new-project.png)
 *New Project… offers six templates, each with its own groups and Extras.*
@@ -25,6 +25,10 @@ A "project" is a book, a blog, a paper or a translation: a world of its own. Cli
 **New Project…** starts from a template: an empty project, a Novel, a Non-Fiction Book, a Blog, a Research Paper or a Translation, each with the groups it needs and a few Extras groups. You can also drag a group from Notes onto the **Projects** heading to make it a project.
 
 The Extras are for everything that isn't the text: notes, characters, research, a glossary. Every project's Extras has a **Templates** group, and dragging a sheet into it or out of it copies the sheet instead of moving it, which is how you keep a sheet to start from. A sheet in the project but in no group shows up under **Pending**. A project you're done with goes to the **Archive**, at the bottom of the library, and comes back with **Restore from Archive**.
+
+### The outline
+
+Every new project has an **Outline** group first in its Extras, for the plan: the rough shape of the piece, the order of things, what each part has to do. **Show Outline**, the list button under the project's title (or **View › Show Outline** on the Mac), opens the outline in the second editor, beside the sheet you're writing, and it stays there while you move from sheet to sheet. Press it again and it closes. In a project made before there was an Outline group, the first press makes one, with a sheet in it. If the Outline group has several sheets, the first one opens. Being in the Extras, the outline is never exported and never counted in the project's statistics or goal.
 
 ## The sheet list
 
