@@ -346,6 +346,7 @@ enum Menus {
         library.onCommand = "showSheets"
         dynamic(m, "Dashboard", list: "dashboardViews", command: "dashboardView", current: "dashboardView")
         page(m, "Second Editor", "secondEditor", "3", [.command, .option], tick: ("secondEditor", "true"))
+        page(m, "Show Outline", "outline", toggle: ("outline", "Hide Outline"))
         m.addItem(.separator())
         page(m, "Show Counter", "toggleCounter", toggle: ("counter", "Hide Counter"))
         page(m, "Show Paragraph Numbers", "toggleParagraphNumbers", toggle: ("paragraphNumbers", "Hide Paragraph Numbers"))

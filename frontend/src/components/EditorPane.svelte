@@ -36,6 +36,7 @@
   const second = $derived.by(() => { app.version; return app.second && store && store.exists(app.second) ? app.second : null; });
   const pair = $derived.by(() => { app.version; return app.translation && app.sheet ? translationPair(store, app.sheet) : null; });
   const other = $derived(pair ? pair.other : second);
+  const isOutline = $derived.by(() => { app.version; const p = second && store.projectOf(second); return !!(p && store.outlineOf(p) === second); });
 
   export function focus() { if (first) first.focus(); }
   export function search() { if (first) first.doSearch(); }
@@ -97,7 +98,7 @@
   {#if other}
     <div class="ed second" class:dim={app.dimSecond}>
       <div class="second-bar">
-        <span class="second-title">{pair ? (pair.side === 'original' ? 'Translation' : 'Original') : 'Second Editor'}{#if counts && counts.lines} · {counts.done} of {counts.lines} paragraphs{/if}</span>
+        <span class="second-title">{pair ? (pair.side === 'original' ? 'Translation' : 'Original') : isOutline ? 'Outline' : 'Second Editor'}{#if counts && counts.lines} · {counts.done} of {counts.lines} paragraphs{/if}</span>
         <span class="second-count"><Counter which="second" /></span>
         <button class="rings" title="Second editor" onclick={(e) => menuUnder(e.currentTarget, [
           { label: 'Swap Editors', action: () => { const a = app.sheet; openSheet(other); app.second = a; } },

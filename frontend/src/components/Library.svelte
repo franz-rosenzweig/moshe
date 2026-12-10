@@ -6,11 +6,12 @@
   import GroupRow from './GroupRow.svelte';
   import { app, store, select, openProject, closeProject, persist, toast, prefs, trashWarning } from '../lib/state.svelte.js';
   import { ui, openMenu, menuUnder, openDialog, colorOf, confirm } from '../lib/ui.svelte.js';
-  import { newGroup, newProject, projectMenu, editProject, newFilter, goalFor } from '../lib/actions.js';
+  import { newGroup, newProject, projectMenu, editProject, newFilter, goalFor, toggleOutline, outlineShown } from '../lib/actions.js';
   import { addToMedia, isPictureFile } from '../lib/pictures.js';
 
   const lib = $derived.by(() => { app.version; return store ? store.library() : null; });
   const project = $derived.by(() => { app.version; return app.project && store && store.exists(app.project) ? store.projectNode(app.project) : null; });
+  const outlineOn = $derived.by(() => { app.version; app.second; return !!project && outlineShown(project.path); });
   const projStats = $derived.by(() => { app.version; return project ? store.groupStats(project.path) : null; });
   const projGoal = $derived(project && project.goal ? store.goalProgress(project.goal, projStats, project.path) : null);
   let draggingProject = $state(null);
@@ -87,6 +88,7 @@
         <div class="proj-tools">
           <button class="mini" title="Statistics" onclick={(e) => openDialog('stats', { path: project.path, name: project.name, anchor: e.currentTarget.getBoundingClientRect() })}><Icon name="chart-line" size={15} /></button>
           <button class="mini" title="Export" onclick={() => openDialog('export', { paths: store.projectSheets(project.path).filter((x) => !store.sheetInfo(x).material), title: project.name, project: project.path })}><Icon name="share" size={15} /></button>
+          <button class="mini" class:on={outlineOn} title={outlineOn ? 'Hide Outline' : 'Show Outline'} onclick={() => toggleOutline(project.path)}><Icon name="list-ordered" size={15} /></button>
           <button class="mini" title="More" onclick={(e) => menuUnder(e.currentTarget, [
             { label: 'Edit Project…', action: () => editProject(project) },
             { label: project.goal ? 'Edit Goal…' : 'Add Goal…', icon: 'target', action: () => goalFor({ path: project.path, name: project.name, goal: project.goal }) },
@@ -247,6 +249,7 @@
   .proj-tools { display: flex; gap: 12px; color: #7d7d7d; }
   .mini { border: 0; background: none; padding: 2px; color: #7d7d7d; display: flex; border-radius: 4px; }
   .mini:hover { background: var(--hint-bg); }
+  .mini.on { color: var(--accent); }
   .rule { height: 1px; background: var(--sep); margin: 0 16px 18px 18px; }
   .hint {
     margin: 0 10px 14px; padding: 12px 18px 10px 20px; background: var(--hint-bg); border: 1px solid var(--hint-border); border-radius: 9px;

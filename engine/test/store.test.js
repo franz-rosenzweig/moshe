@@ -85,13 +85,39 @@ test('moving, reordering, trashing and restoring keep the order and the sheet\'s
   assert.ok(files.includes('Notes/B/one.md') && !files.includes(`${TRASH}/one.md`));
 });
 
+test('the outline: first in a new project\'s Extras, made on asking in an older one, never exported or counted', async () => {
+  const { store } = await lib({
+    'Projects/Old Book/Drafts/One.md': '# One\nText.\n',
+    'Projects/Old Book/Extras/Notes/A note.md': '# A note\n',
+    'Projects/Old Book/Extras/Templates/.keep': '',
+  });
+  const p = store.createProject('Blog Two', { template: 'blog' });
+  assert.equal(store.projectNode(p).extras[0].name, 'Outline');
+  assert.equal(store.outlineOf(p), null, 'an empty Outline group: nothing to show yet');
+  const o = store.makeOutline(p);
+  assert.equal(o.startsWith(`${p}/Extras/Outline/`), true);
+  assert.equal(store.outlineOf(p), o);
+  assert.equal(store.makeOutline(p), o, 'asked again: the same sheet');
+  assert.equal(store.sheetInfo(o).title, 'Outline');
+  // an older project, with no Outline group
+  assert.equal(store.outlineOf('Projects/Old Book'), null);
+  const old = store.makeOutline('Projects/Old Book');
+  assert.deepEqual(store.projectNode('Projects/Old Book').extras.map((g) => g.name), ['Outline', 'Notes', 'Templates']);
+  assert.ok(!store.projectSheets('Projects/Old Book').includes(old), 'not part of what\'s exported and counted');
+  assert.equal(store.projectNode('Projects/Old Book').count, 1);
+  // a group the writer named "outline" themselves is the one used
+  const { store: s2 } = await lib({ 'Projects/Mine/Extras/outline/Plan.md': '# Plan\n' });
+  assert.equal(s2.outlineOf('Projects/Mine'), 'Projects/Mine/Extras/outline/Plan.md');
+  await store.flush();
+});
+
 test('a project from a template has its groups, Extras and Templates', async () => {
   const { store } = await lib();
   const p = store.createProject('Novel Without a Cause', { template: 'novel', author: 'Jane Doe' });
   const node = store.projectNode(p);
   assert.deepEqual(node.groups.map((g) => g.name), ['Front Matter', 'Prologue', 'Chapters', 'Epilogue', 'Back Matter']);
   assert.deepEqual(node.groups[2].groups.map((g) => g.name), ['One', 'Two', 'Three', 'Four', 'Five']);
-  assert.deepEqual(node.extras.map((g) => g.name), ['Notes', 'Characters', 'Locations', 'Plot', 'Research', 'Other', 'Templates']);
+  assert.deepEqual(node.extras.map((g) => g.name), ['Outline', 'Notes', 'Characters', 'Locations', 'Plot', 'Research', 'Other', 'Templates']);
   const front = store.sheetList(`${p}/Front Matter`).sections[0].sheets;
   assert.equal(front[0].title, 'Novel Without a Cause');
   assert.equal(front[0].preview[1].text, 'by Jane Doe');
