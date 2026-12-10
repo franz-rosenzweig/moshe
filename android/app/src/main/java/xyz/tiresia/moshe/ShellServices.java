@@ -7,6 +7,8 @@ import android.net.Uri;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.util.Base64;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
@@ -57,6 +59,7 @@ final class ShellServices {
             + "    openExternal: (url) => call('openExternal', url),\n"
             + "    copy: (what) => call('copy', (what && what.text) || '', (what && what.html) || ''),\n"
             + "    print: (html, fileName) => call('print', html, fileName || 'Print'),\n"
+            + "    fullScreen: (on) => call('fullScreen', on ? '1' : ''),\n"
             + "    ...(voice ? { voice } : {}),\n"
             + "  });\n"
             + "})();\n";
@@ -193,6 +196,24 @@ final class ShellServices {
         } catch (IOException | IllegalArgumentException e) {
             reply(id, false, "could not share " + fileName + ": " + e.getMessage());
         }
+    }
+
+    /** Focus mode's full screen: the status and navigation bars hidden, a swipe in from the edge
+     *  showing them for a moment; or back. */
+    @JavascriptInterface
+    public void fullScreen(final int id, final String on) {
+        activity.runOnUiThread(() -> {
+            WindowInsetsController c = activity.getWindow().getInsetsController();
+            if (c != null) {
+                if (on.isEmpty()) {
+                    c.show(WindowInsets.Type.systemBars());
+                } else {
+                    c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    c.hide(WindowInsets.Type.systemBars());
+                }
+            }
+            reply(id, true, c != null);
+        });
     }
 
     /** A link in the text: the browser, or whatever opens it. */

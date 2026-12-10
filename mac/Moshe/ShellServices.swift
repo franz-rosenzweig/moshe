@@ -24,6 +24,7 @@ final class ShellServices: NSObject, WKScriptMessageHandlerWithReply {
         saveFile: (fileName, base64, mime) => call('saveFile', { fileName: String(fileName), base64: String(base64), mime: String(mime || '') }),
         share: (fileName, base64, mime) => call('share', { fileName: String(fileName), base64: String(base64), mime: String(mime || '') }),
         openExternal: (url) => call('openExternal', { url: String(url) }),
+        fullScreen: (on) => call('fullScreen', { on: !!on }),
         copy: (what) => call('copy', { text: String((what && what.text) || ''), html: what && what.html ? String(what.html) : '' }),
         print: (html, fileName) => call('print', { html: String(html), fileName: String(fileName || 'Print') }),
         sharePdf: (html, fileName) => call('sharePdf', { html: String(html), fileName: String(fileName || 'Export.pdf') }),
@@ -116,6 +117,11 @@ final class ShellServices: NSObject, WKScriptMessageHandlerWithReply {
             let file = try Self.scratch(Self.withExtension(args["fileName"] as? String ?? "Export", "pdf"))
             try await PDFMaker.save(html: html, to: file)
             return showShare(file)
+        case "fullScreen":
+            // focus mode's: the window into full screen, or out, if it isn't already
+            guard let window = webView?.window else { return false }
+            if (args["on"] as? Bool ?? false) != window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
+            return true
         case "openExternal":
             guard let s = args["url"] as? String, let url = URL(string: s),
                   ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") else { return false }

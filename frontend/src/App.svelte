@@ -1,7 +1,7 @@
 <script>
   // The window: library, sheet list and editor side by side (⌘1 ⌘2 ⌘3), the
   // dashboard on the right (⌘4), each pane with its own buttons along the top.
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Icon from './components/Icon.svelte';
   import Library from './components/Library.svelte';
   import SheetList from './components/SheetList.svelte';
@@ -156,14 +156,37 @@
     if (proj && app.project !== proj) openProject(proj);
     select(path);
   }
-  /** Focus mode (⌘.): only the page, typed or handwritten; again, and all is back as it was. */
+  /** Focus mode (⌘.): only the page, typed or handwritten, full screen; again, and all is back as it was. */
   let panesBefore = null;
   function toggleInterface() {
     app.interfaceHidden = !app.interfaceHidden;
     app.chrome = false;
     if (app.interfaceHidden) { panesBefore = app.panes; app.panes = 1; app.dashboard = false; app.drawer = 0; if (narrow.on) app.phone = 'editor'; }
     else if (panesBefore) { app.panes = panesBefore; panesBefore = null; }
+    fullScreen(app.interfaceHidden);
     persist();
+  }
+  // Focus mode is only the page: the library or the sheet list brought back (its button, ⌘1, the
+  // drawer, the phone's back button) leaves it, with that pane showing
+  $effect(() => {
+    if (app.interfaceHidden && (app.panes > 1 || app.drawer || (narrow.on && app.phone !== 'editor'))) {
+      untrack(() => { app.interfaceHidden = false; app.chrome = false; panesBefore = null; fullScreen(false); persist(); });
+    }
+  });
+  /** The window full screen for focus mode: the Mac's, Android's without its bars, or the browser's.
+   *  Left as it was if it already was, and only undone if focus mode did it. */
+  let wentFull = false;
+  function fullScreen(on) {
+    const shell = window.mosheShell, root = document.documentElement;
+    if (on) {
+      if (root.classList.contains('moshe-fullscreen') || document.fullscreenElement) return;
+      if (shell && shell.fullScreen) { wentFull = true; Promise.resolve(shell.fullScreen(true)).catch(() => { wentFull = false; }); }
+      else if (!shell && root.requestFullscreen) { wentFull = true; root.requestFullscreen().catch(() => { wentFull = false; }); }
+    } else if (wentFull) {
+      wentFull = false;
+      if (shell && shell.fullScreen) Promise.resolve(shell.fullScreen(false)).catch(() => {});
+      else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    }
   }
   // In focus mode the bars (anything marked .chrome) are hidden. They come back while the pointer or
   // the pen is up at the top or over them, and for a few seconds after a finger's tap; typing, or
