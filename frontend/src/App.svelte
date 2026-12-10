@@ -316,6 +316,8 @@
   window.mosheCommand = (name, arg) => { const f = COMMANDS[name]; if (f && app.phase === 'ready') f(arg); return !!f; };
 
   onMount(() => {
+    // the Mac's traffic lights over the top-left corner: whatever covers the window leaves them room
+    if (shell) document.documentElement.classList.add('moshe-mac');
     start();
     connectVoice({ view: () => pane && pane.activeView(), command: (name, arg) => COMMANDS[name] && COMMANDS[name](arg), editor: (name, arg) => editorRun(name, arg) });
     const onFocus = () => pane && pane.focus();
@@ -469,6 +471,8 @@
   const showLib = $derived(narrow.on ? app.phone === 'library' : slide ? app.drawer === 3 : app.panes === 3);
   const showList = $derived(narrow.on ? app.phone === 'list' : slide ? app.drawer >= 2 : app.panes >= 2);
   const showEditor = $derived(narrow.on ? app.phone === 'editor' : true);
+  // two editors (a second sheet, or translation mode): each has its own count in its strip (EditorPane)
+  const split = $derived.by(() => { app.version; return !!((app.second && store && store.exists(app.second)) || (app.translation && hasPair)); });
   const listTitle = $derived.by(() => { app.version; return store ? store.sheetList(app.selection).title : ''; });
   // a project's (or Notes') Media: its pictures in the middle pane
   const mediaScope = $derived(app.selection && app.selection.endsWith('#media') ? app.selection.slice(0, -6) : null);
@@ -542,7 +546,7 @@
             <button title="Forward" disabled={!app.future.length} onclick={forward}><Icon name="chevron-right" size={17} stroke={2} /></button>
           </div>
           <span class="grow"></span>
-          <Counter />
+          {#if !split}<Counter />{/if}
           {#if app.unsaved}<span class="unsaved" title="The server could not be reached. The text is kept in this browser and sent as soon as it can be.">Not saved yet — retrying</span>{/if}
           <button class="tb" class:on={app.interfaceHidden} title={app.interfaceHidden ? 'Leave Focus Mode (⌘.)' : 'Focus Mode (⌘.): only the page'} onclick={toggleInterface}><Icon name="focus" size={18} /></button>
           <button class="tb" title="Export (⇧⌘P)" onclick={exportCurrent}><Icon name="share" size={19} /></button>
@@ -600,11 +604,12 @@
   .dash { width: 300px; flex: none; border-left: 1px solid var(--sep); background: var(--sidebar-bg); }
   .bar { height: 56px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 12px; }
   .lib .bar { justify-content: flex-end; padding-right: 7px; }
-  .lib .bar.traffic { padding-left: 78px; }
-  /* the Mac shell's traffic lights float over whichever pane comes first; in full screen they are gone */
-  .window.shell > .col:first-child > .bar { padding-left: 78px; }
-  /* the sheet list first, the library hidden: wide enough for the lights and its four buttons (78 + 4 × 38 + 3 × 6 + 8), whatever width it was dragged to */
-  .window.shell > .col.list:first-child { min-width: 256px; }
+  /* the Mac shell's traffic lights float over whichever pane comes first (20 to 74 px, Window.swift), with
+     room after them like a toolbar's; in full screen they are gone */
+  .lib .bar.traffic { padding-left: 90px; }
+  .window.shell > .col:first-child > .bar { padding-left: 90px; }
+  /* the sheet list first, the library hidden: wide enough for the lights and its four buttons (90 + 4 × 38 + 3 × 6 + 8), whatever width it was dragged to */
+  .window.shell > .col.list:first-child { min-width: 268px; }
   :global(html.moshe-fullscreen) .window.shell > .col:first-child > .bar { padding-left: 12px; }
   .editor .bar { padding-left: 8px; }
   .grow { flex: 1; }

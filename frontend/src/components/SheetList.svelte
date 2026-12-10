@@ -30,6 +30,11 @@
 
   function click(e, path) {
     app.focus = 'list';
+    // ⌥-click: in the second editor, the first left as it is
+    if (e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey && !matchMedia('(max-width: 760px)').matches) {
+      app.second = path; app.translation = false; persist();
+      return;
+    }
     if (e.shiftKey && anchor) {
       const a = flat.indexOf(anchor), b = flat.indexOf(path);
       app.selected = flat.slice(Math.min(a, b), Math.max(a, b) + 1);
@@ -41,7 +46,6 @@
       if (matchMedia('(max-width: 760px)').matches) phoneOpen(path);
       else { openSheet(path, { fromList: true }); window.dispatchEvent(new CustomEvent('moshe:picked')); }
     }
-    if (e.altKey && !e.shiftKey && !e.metaKey) { app.second = path; }
   }
 
   function menu(e, path) {
@@ -203,7 +207,7 @@
             class:glued={sh.glued || prevGlued}
             data-sheet={sh.path} role="listitem" draggable="true"
             onclick={(e) => click(e, sh.path)} oncontextmenu={(e) => menu(e, sh.path)}
-            ondragstart={(e) => dragStart(e, sh.path)} ondragover={(e) => dragOver(e, sh)} ondragleave={() => (dropAt = null)} ondrop={(e) => drop(e, sh)}
+            ondragstart={(e) => dragStart(e, sh.path)} ondragend={() => { if (ui.drag && ui.drag.kind === 'sheets') ui.drag = null; }} ondragover={(e) => dragOver(e, sh)} ondragleave={() => (dropAt = null)} ondrop={(e) => drop(e, sh)}
             ondblclick={() => window.dispatchEvent(new CustomEvent('moshe:focus-editor'))} onkeydown={() => {}}>
             {#if sh.glued || prevGlued}<span class="glue" style="background:{glueColor};top:{prevGlued ? 0 : 14}px;bottom:{sh.glued ? 0 : 14}px"></span>{/if}
             {#if showDates}<div class="date">{fmtDate(sh.modified)}</div>{/if}

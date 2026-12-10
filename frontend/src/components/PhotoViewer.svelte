@@ -67,6 +67,8 @@
 <style>
   .viewer { position: fixed; inset: 0; z-index: 55; background: #111113; color: #f2f2f2; display: flex; flex-direction: column; }
   .top { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 18px; padding-top: max(10px, env(safe-area-inset-top)); flex: none; }
+  /* clear of the Mac's traffic lights, but in full screen */
+  :global(html.moshe-mac:not(.moshe-fullscreen)) .top { padding-left: 90px; min-height: 56px; }
   .name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .count { font-size: 12px; color: rgba(255, 255, 255, 0.55); flex: none; }
   .grow { flex: 1; }

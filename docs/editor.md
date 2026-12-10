@@ -70,7 +70,7 @@ A long text works best as many small sheets. Select a few sheets in a group that
 
 ## Two sheets at once
 
-**⌥⌘3** opens a "second editor" beside the first, and **⌥-click** in the sheet list opens a sheet there. Its **…** menu has **Swap Editors**, **Arrange Top/Bottom** and **Dim Second Editor**, and **⌥⌘←** and **⌥⌘→** move between the two. [Translation mode](translation.md) is the second editor with a sheet's translation in it.
+**⌥⌘3** opens a "second editor" beside the first, and **⌥-click** in the sheet list opens a sheet there and leaves the first as it is. You can also drag a sheet from the list onto the editor: drop it on the right half and it opens beside, or drop it on either editor once there are two and it opens in that one. Each editor has a strip above it with the sheet's name and its own word count. Drag the line between them to give one more room, and double-click the line to make them even again. The second editor's **…** menu has **Swap Editors**, **Arrange Top/Bottom**, **Even Sizes** and **Dim Second Editor**, its **×** closes it, and **⌥⌘←** and **⌥⌘→** move between the two. Moshe remembers the second editor, its size and its arrangement, so it's still there the next time you open the app. [Translation mode](translation.md) is the second editor with a sheet's translation in it.
 
 ## Finding text
 
