@@ -280,7 +280,7 @@ test('a picture replaced here while one came for it waits, and nothing of it is 
   dav.put('Notes/_media/a.png', picture(20));
   await phone.round();
   gate = new Promise((r) => { open = r; });
-  dav.put('Notes/_media/a.png', picture(21), Date.now() - 86400e3);
+  dav.put('Notes/_media/a.png', picture(21), phone.storage.clock - 86400e3);   // a day before the phone's change
   const out = await phone.sync.sync();
   await new Promise((r) => setTimeout(r, 20));
   await phone.storage.writeRaw('Notes/_media/a.png', new Blob([picture(22)]));   // meanwhile, on the phone
