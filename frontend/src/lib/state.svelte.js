@@ -20,10 +20,11 @@ export const app = $state({
   project: saved.project || null,           // the project the library is showing, or null for the whole library
   sheet: saved.sheet || null,               // the sheet in the editor
   selected: saved.sheet ? [saved.sheet] : [], // sheets selected in the list
-  second: null,               // the sheet in the second editor, if split
+  second: saved.second || null, // the sheet in the second editor, if split
   translation: !!saved.translation, // translation mode: the open sheet's counterpart beside it
-  splitVertical: false,
-  dimSecond: false,
+  splitVertical: !!saved.splitVertical,
+  dimSecond: !!saved.dimSecond,
+  split: saved.split || 0.5,  // the first editor's share of the pane when split, as its divider was dragged
   panes: saved.panes || 3,    // 3: library, list and editor; 2: list and editor; 1: editor
   widths: saved.widths || {}, // the panes' widths as dragged: { lib, list, dash } in px
   dashboard: !!saved.dashboard,
@@ -72,7 +73,8 @@ export function persist() {
     localStorage.setItem(SAVED, JSON.stringify({
       selection: app.selection, project: app.project, sheet: app.sheet, panes: app.panes, widths: app.widths, dashboard: app.dashboard,
       dashboardView: app.dashboardView, hints: app.hints, expanded: app.expanded, typewriter: app.typewriter,
-      counter: app.counter, translation: app.translation, prefs: { ...prefs },
+      counter: app.counter, translation: app.translation, second: app.second, splitVertical: app.splitVertical, dimSecond: app.dimSecond, split: app.split,
+      prefs: { ...prefs },
     }));
   } catch { /* private window: nothing kept, nothing lost */ }
 }

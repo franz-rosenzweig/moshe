@@ -25,7 +25,7 @@ Hebrew file names are fine: a sheet called `פרק ראשון.md` on both sides 
 
 Each paragraph gets room below it to match its partner, so the third paragraph of the original and the third of the translation always start level, however long either one is. The two sides scroll together. When the cursor is in a paragraph, its partner on the other side lights up, which is the quickest way to find your place in a long chapter.
 
-The bar above the second side says which side it is and how many paragraphs are done, like "Translation · 11 of 14 paragraphs", counting a paragraph as done when the translation has text on that line. Its **…** button has **Swap Editors**, **Arrange Top/Bottom** for a narrow window, **Dim Second Editor** to keep your eyes on one side, and **Close Translation Mode**. **⌥⌘←** and **⌥⌘→** jump between the two sides, and **⇧⌘T** closes it.
+The strip above the second side says which side it is and how many paragraphs are done, like "Translation · 11 of 14 paragraphs", counting a paragraph as done when the translation has text on that line. Its **…** button has **Swap Editors**, **Arrange Top/Bottom** for a narrow window, **Even Sizes**, and **Dim Second Editor** to keep your eyes on one side, and its **×** closes translation mode. Drag the line between the two sides to give one more room. **⌥⌘←** and **⌥⌘→** jump between the two sides, and **⇧⌘T** closes it.
 
 Since the paragraphs pair up line by line, keep one paragraph per paragraph: when the original has a paragraph you've decided to cut, leave its line empty rather than deleting it, and the rest stay level.
 
